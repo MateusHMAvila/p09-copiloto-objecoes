@@ -26,7 +26,11 @@ from copiloto.domain.models import (
     StageLatencyMs,
 )
 from copiloto.domain.ports import EmbeddingProvider, LLMProvider
-from copiloto.guardrails.citation_verifier import verify_citations
+from copiloto.guardrails.citation_verifier import (
+    normalize_excerpt_text,
+    normalize_section_key,
+    verify_citations,
+)
 from copiloto.guardrails.input_guard import inspect_objection_input
 from copiloto.guardrails.policy_guard import check_policy_compliance
 from copiloto.pipeline.prompts import SYSTEM_PROMPT, build_user_prompt
@@ -69,13 +73,22 @@ def _abstention_message(team: EquipeResponsavel) -> str:
 
 
 def _dedupe_arguments(arguments: list[Argumento]) -> list[Argumento]:
-    seen: set[tuple[str, str, str]] = set()
+    """Remove repetidos: mesmo texto, ou mesma fonte citando o mesmo trecho."""
+    seen_texts: set[str] = set()
+    seen_excerpts: set[tuple[str, str, str]] = set()
     unique: list[Argumento] = []
     for arg in arguments:
-        key = (arg.fonte.id, arg.fonte.secao, arg.texto.strip().lower())
-        if key not in seen:
-            seen.add(key)
-            unique.append(arg)
+        text_key = arg.texto.strip().lower()
+        excerpt_key = (
+            arg.fonte.id.upper(),
+            normalize_section_key(arg.fonte.secao),
+            normalize_excerpt_text(arg.trecho),
+        )
+        if text_key in seen_texts or excerpt_key in seen_excerpts:
+            continue
+        seen_texts.add(text_key)
+        seen_excerpts.add(excerpt_key)
+        unique.append(arg)
     return unique
 
 
@@ -220,9 +233,12 @@ class CopilotService:
             last_team = payload.equipe_sugerida
 
             if not payload.encontrou_na_base:
-                explicit_abstention = True
-                last_abstention_reason = payload.justificativa_evidencia
-                best_verified = []
+                # Argumentos já aprovados em tentativas anteriores passaram por todos os
+                # portões em código (fonte recuperada, trecho literal, política): são mantidos.
+                # Sem nenhum argumento verificado, a abstenção do modelo é respeitada.
+                if not best_verified:
+                    explicit_abstention = True
+                    last_abstention_reason = payload.justificativa_evidencia
                 break
 
             if not payload.argumentos:
@@ -263,27 +279,22 @@ class CopilotService:
                     )
                 )
 
-            approved = _dedupe_arguments(policy_res.approved_arguments)[:3]
-            if len(approved) > len(best_verified):
-                best_verified = approved
+            # Acumula entre tentativas: cada argumento já passou sozinho por todos os portões.
+            best_verified = _dedupe_arguments(best_verified + policy_res.approved_arguments)[:3]
 
-            had_errors = bool(citation_res.rejections or policy_res.violations)
-            if len(approved) >= 2 and not had_errors:
-                best_verified = approved
-                break
-
-            # Se já atingiu 2+ argumentos 100% válidos sem erro grave de política, evita latência extra
-            if len(approved) >= 2 and not policy_res.violations:
-                best_verified = approved
+            # 2 ou 3 argumentos verificados e nenhuma promessa proibida: pronto, sem latência extra
+            if len(best_verified) >= 2 and not policy_res.violations:
                 break
 
             # Caso contrário, monta feedback determinístico para retry corretivo
             feedback_items = [r.detalhe for r in citation_res.rejections] + [
                 v.detalhe for v in policy_res.violations
             ]
-            if len(approved) < 2 and not feedback_items:
+            if len(best_verified) < 2:
                 feedback_items.append(
-                    "Forneça 2 ou 3 argumentos distintos quando a base trouxer evidência suficiente."
+                    f"Só {len(best_verified)} argumento(s) passou(aram) na auditoria em código. "
+                    "Entregue 2 ou 3 argumentos verificáveis, de preferência de seções diferentes, "
+                    "sem repetir o mesmo trecho."
                 )
             correction_feedback = feedback_items
 

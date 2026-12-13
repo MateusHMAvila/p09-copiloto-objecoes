@@ -32,6 +32,23 @@ def test_api_serves_frontend_and_documents_endpoint() -> None:
     assert payload["descartados"][0]["id"] == "ARG-2024"
 
 
+def test_golden_report_endpoint_serves_both_evaluation_sets() -> None:
+    client = TestClient(create_app(Settings()))
+
+    golden = client.get("/api/v1/golden-report").json()
+    assert golden["available"] is True
+    assert golden["conjunto"] == "golden"
+    assert golden["summary"]["dataset"] == "golden_set.json"
+
+    inedito = client.get("/api/v1/golden-report", params={"set": "inedito"}).json()
+    assert inedito["available"] is True
+    assert inedito["conjunto"] == "inedito"
+    assert inedito["summary"]["dataset"] == "holdout_set.json"
+    assert {c["id"] for c in inedito["cases"]} == {f"H{i:02d}" for i in range(1, 13)}
+
+    assert client.get("/api/v1/golden-report", params={"set": "../.env"}).status_code == 422
+
+
 def test_golden_set_meets_minimum_edital_criteria() -> None:
     settings = Settings()
     cases = json.loads(settings.golden_set_path.read_text(encoding="utf-8"))

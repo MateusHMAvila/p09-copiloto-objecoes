@@ -1175,9 +1175,42 @@ body {
   flex-wrap: wrap;
 }
 
+.seg-control {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  background: var(--bg-rail);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+}
+
+.seg-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  border-radius: 5px;
+  padding: 5px 12px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.seg-btn:hover { color: var(--text-primary); }
+
+.seg-btn.is-active {
+  background: var(--bg-surface);
+  color: var(--accent-hover);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.args-out { color: var(--danger); font-weight: 700; }
+
 .kpi-strip {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 12px;
   margin-bottom: 16px;
 }

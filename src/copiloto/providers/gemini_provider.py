@@ -22,7 +22,7 @@ class GeminiProvider:
     def __init__(
         self,
         api_key: str,
-        chat_model: str = "gemini-2.5-flash",
+        chat_model: str = "gemini-3.5-flash",
         embedding_model: str = "gemini-embedding-001",
         embedding_dimensions: int = 768,
     ) -> None:
@@ -80,7 +80,7 @@ class GeminiProvider:
                 config=types.GenerateContentConfig(
                     system_instruction=system_prompt,
                     response_mime_type="application/json",
-                    response_schema=LLMGenerationPayload,
+                    response_json_schema=LLMGenerationPayload.model_json_schema(),
                     temperature=0.1,
                 ),
             )

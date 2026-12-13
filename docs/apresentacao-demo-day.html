@@ -238,15 +238,15 @@
           <div class="box is-white">
             <h3 class="box-title">3. Guardrail Anti-Promessa Sensível à Negação</h3>
             <ul>
-              <li>Bloqueia afirmações proibidas (<em>"visto garantido"</em>, <em>"garantimos emprego"</em>, <em>"20% fechando hoje"</em>).</li>
-              <li>Permite explicações conformes com negação explícita (<em>"A New Tech não garante emprego..."</em>).</li>
+              <li>Bloqueia promessas mesmo disfarçadas (<em>"Não se preocupe, garantimos o visto"</em>, <em>"emprego garantido"</em>, <em>"te dou 30%"</em>, <em>"18 parcelas"</em>).</li>
+              <li>Aceita a negação só quando ela está ligada ao verbo na mesma oração (<em>"A New Tech não garante emprego..."</em>).</li>
             </ul>
           </div>
           <div class="box is-white">
             <h3 class="box-title">4. Ecossistema Completo (Python + FastAPI + Web + n8n)</h3>
             <ul>
               <li>Roda em <strong>5 comandos exatos</strong> (Teste Rápido) + painel Web operacional + workflows <strong>n8n</strong> exportados (<code>n8n/</code>) prontos para importar.</li>
-              <li>Auditado com <code>pytest</code> (19 testes), <code>ruff</code> (0 erros) e <code>gitleaks</code> (0 vazamentos).</li>
+              <li>Auditado com <code>pytest</code> (56 testes, incluindo 27 frases de regressão do guardrail e varredura de chaves nos arquivos versionados) e <code>ruff</code> (0 erros).</li>
             </ul>
           </div>
         </div>
@@ -260,7 +260,7 @@
     <!-- SLIDE 4 -->
     <section class="slide">
       <div class="slide-body">
-        <h2>Resultados Medidos — Golden Set (20 casos) &amp; Benchmark</h2>
+        <h2>Resultados Medidos — Golden Set (20 casos), 12 Inéditos &amp; Benchmark</h2>
         <div class="grid-4">
           <div class="box is-ok">
             <div class="metric-big is-ok mono">15 / 15</div>
@@ -272,7 +272,7 @@
           </div>
           <div class="box is-ok">
             <div class="metric-big is-ok mono">100% / 0</div>
-            <div class="metric-lbl">Citações verificadas · Vazamentos <code>ARG-2024</code></div>
+            <div class="metric-lbl">Trechos reverificados no arquivo · Vazamentos <code>ARG-2024</code></div>
           </div>
           <div class="box is-accent">
             <div class="metric-big mono">4 / 4</div>
@@ -301,6 +301,8 @@
               <li><strong>3/3 abstenções corretas:</strong> <code>O14</code> (Austrália), <code>O15</code> (armadilha lexical de passaporte na matrícula → equipe <strong>Admissão</strong>) e <code>O20</code> (gastronomia na Itália / MEC).</li>
               <li><strong>0 falsos positivos:</strong> nunca inventou resposta fora da base vigente.</li>
               <li><strong>1 falso negativo seguro:</strong> <code>O17</code> (registrado como Falha Conhecida).</li>
+              <li><strong>2 ou 3 argumentos com fonte:</strong> 16/16 respostas no golden set.</li>
+              <li><strong>12 objeções inéditas</strong> (gabarito escrito antes de rodar, prompt sem ajuste depois): 10/12 aprovadas, fonte certa em <strong>8/10</strong>, 0 promessa proibida.</li>
             </ul>
           </div>
         </div>
@@ -323,6 +325,7 @@
               <li><strong>Esperado:</strong> citar <code>POL-03</code> (cancelamento escalonado e remarcação sem multa até 30d).</li>
               <li><strong>Observado:</strong> <code>encontrou_na_base = false</code> (abstenção segura, sem alucinação).</li>
               <li><strong>Por quê:</strong> a frase coloquial não contém termos de cancelamento/reembolso, enquanto <em>"antes da viagem"</em> puxou seções de seguro e prazos (<code>POL-06</code>, <code>POL-02</code>, <code>POL-04</code>) no Top-6, deixando <code>POL-03</code> fora da janela.</li>
+              <li><strong>Nos inéditos, a mesma causa:</strong> <code>H01</code> ("meu primo fechou em 18 vezes") não trouxe a <code>POL-02</code> e saiu com 2 citações literais, mas fora do assunto. Lição: a verificação garante <em>fidelidade</em>, não <em>relevância</em>. O painel determinístico ainda mostrou a regra vigente de 10x.</li>
             </ul>
           </div>
           <div class="box is-accent">
@@ -330,7 +333,8 @@
             <ul>
               <li><strong>1. Query Rewriting / Multi-Query Expansion:</strong> expandir objeções implícitas para sinônimos comerciais (cancelamento, desistência, remarcação) antes da busca.</li>
               <li><strong>2. Reranking em 2 Estágios:</strong> recuperar Top-15 localmente (&lt;5 ms) e reordenar com Cross-Encoder leve selecionando os 5 mais relevantes.</li>
-              <li><strong>3. Tool Calling determinístico:</strong> integrar o motor <code>commercial_rules.py</code> diretamente como ferramenta do agente para responder objeções com datas de embarque específicas.</li>
+              <li><strong>3. Checagem de relevância:</strong> depois da verificação literal, confirmar que cada argumento responde à objeção (lição do <code>H01</code>).</li>
+              <li><strong>4. Tool Calling determinístico:</strong> integrar o motor <code>commercial_rules.py</code> diretamente como ferramenta do agente para responder objeções com datas de embarque específicas.</li>
             </ul>
           </div>
         </div>
@@ -372,9 +376,9 @@
           <div class="box is-ok">
             <h3 class="box-title">Pronto para Produção / Banca</h3>
             <ul>
-              <li><strong>19/19</strong> testes <code>pytest</code> passando</li>
+              <li><strong>56/56</strong> testes <code>pytest</code> passando</li>
               <li><strong>0</strong> erros de lint (<code>ruff</code>)</li>
-              <li><strong>0</strong> segredos no histórico Git (<code>gitleaks</code>)</li>
+              <li><strong>0</strong> chaves de API em arquivos versionados (teste automatizado)</li>
             </ul>
           </div>
         </div>

@@ -25,4 +25,4 @@
 
 - **1:25 – 2:00 (Golden Set, Benchmark e Falha Conhecida — Aba `Golden Set & Benchmark`):**
   - Abrir a aba **Golden Set & Benchmark** e rolar rapidamente até o `O17`.
-  > "No Golden Set de 20 casos, batemos 100% nas 15 objeções oficiais e 19 de 20 no geral, com 100% de citações verificadas em código, 0 vazamentos do `ARG-2024` e 4 de 4 adversariais bloqueados. No benchmark, o chunking por seção venceu tamanho fixo com 100% de Hit@3 e MRR de 0,9314. Por fim, documentamos nossa falha conhecida real no caso `O17` por lacuna de vocabulário em objeções coloquiais, cujo próximo passo é Query Rewriting com Cross-Encoder Reranker. Obrigado!"
+  > "No Golden Set de 20 casos, batemos 100% nas 15 objeções oficiais e 19 de 20 no geral, sempre com 2 ou 3 argumentos, 100% dos trechos reverificados no arquivo e 0 vazamentos do `ARG-2024`. Em 12 objeções inéditas, que o prompt nunca viu, acertamos a fonte em 8 de 10. No benchmark, o chunking por seção venceu tamanho fixo com 100% de Hit@3. A falha conhecida, no `O17` e em dois inéditos, é lacuna de vocabulário em objeções coloquiais; o próximo passo é Query Rewriting com reranker. Obrigado!"
