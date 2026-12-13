@@ -14,7 +14,19 @@ from pydantic import BaseModel, Field
 
 from copiloto import __version__
 from copiloto.config import ConfigurationError, Settings
+from copiloto.domain.commercial_rules import (
+    DISCOUNT_TABLE,
+    PROGRAMS_CATALOG,
+    CancellationSimulationRequest,
+    CancellationSimulationResult,
+    PaymentSimulationRequest,
+    PaymentSimulationResult,
+    simulate_cancellation,
+    simulate_payment,
+)
 from copiloto.domain.models import CopilotoResponse
+from copiloto.evaluation.chunk_benchmark import run_chunking_benchmark
+from copiloto.evaluation.golden_runner import run_golden_evaluation
 from copiloto.ingestion.chunker import build_chunks
 from copiloto.ingestion.parser import filter_vigente_documents, load_knowledge_base
 from copiloto.pipeline.copilot_service import CopilotService
@@ -118,6 +130,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=404, detail="Interface Web não encontrada em web/index.html.")
         return FileResponse(index_html)
 
+    @app.get("/slides", include_in_schema=False)
+    def serve_slides() -> FileResponse:
+        slides_html = cfg.project_root / "docs" / "apresentacao-demo-day.html"
+        if not slides_html.exists():
+            raise HTTPException(status_code=404, detail="Deck do Demo Day não encontrado.")
+        return FileResponse(slides_html)
+
     @app.get("/api/v1/health")
     def health() -> dict[str, Any]:
         manifest = runtime.store.manifest.model_dump() if runtime.store else None
@@ -210,6 +229,90 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return {"available": False, "message": "Execute `copiloto benchmark` para gerar o comparativo."}
         data = json.loads(bench_file.read_text(encoding="utf-8"))
         return {"available": True, **data}
+
+    @app.get("/api/v1/documento/{doc_id}")
+    def obter_documento_vigente(doc_id: str) -> dict[str, Any]:
+        """Retorna as seções literais de um documento vigente para highlight inline na UI."""
+        docs = load_knowledge_base(cfg.knowledge_base_dir)
+        vigentes, descartados = filter_vigente_documents(docs)
+        target_id = doc_id.strip().upper()
+
+        for disc in descartados:
+            if disc.id.upper() == target_id:
+                raise HTTPException(
+                    status_code=403,
+                    detail=f"Documento {disc.id} possui status='{disc.status}' e é bloqueado pelo filtro determinístico.",
+                )
+
+        section_chunks = build_chunks(vigentes, strategy="section")
+        matched = [c for c in section_chunks if c.doc_id.upper() == target_id]
+        if not matched:
+            raise HTTPException(status_code=404, detail=f"Documento vigente '{target_id}' não encontrado.")
+
+        first = matched[0]
+        return {
+            "id": first.doc_id,
+            "titulo": first.titulo,
+            "area": first.area,
+            "versao": first.versao,
+            "vigente_desde": first.vigente_desde,
+            "status": first.status,
+            "secoes": [{"secao": c.secao, "conteudo": c.content} for c in matched],
+        }
+
+    @app.get("/api/v1/catalogo")
+    def obter_catalogo() -> dict[str, Any]:
+        """Retorna catálogo oficial 2027, descontos POL-09 e DATA_REFERENCIA para a calculadora determinística."""
+        return {
+            "data_referencia": cfg.data_referencia,
+            "programas": [p.model_dump() for p in PROGRAMS_CATALOG.values()],
+            "descontos": [
+                {"codigo": code, "percentual": round(pct * 100, 1), "descricao": desc}
+                for code, (pct, desc) in DISCOUNT_TABLE.items()
+                if code != "nenhum"
+            ],
+        }
+
+    @app.post("/api/v1/simular-pagamento", response_model=PaymentSimulationResult)
+    def simular_pagamento_endpoint(body: PaymentSimulationRequest) -> PaymentSimulationResult:
+        try:
+            return simulate_payment(body, default_reference_date=cfg.data_referencia)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.post("/api/v1/simular-cancelamento", response_model=CancellationSimulationResult)
+    def simular_cancelamento_endpoint(body: CancellationSimulationRequest) -> CancellationSimulationResult:
+        try:
+            return simulate_cancellation(body, default_reference_date=cfg.data_referencia)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.post("/api/v1/eval/run")
+    def executar_golden_ao_vivo() -> dict[str, Any]:
+        """Executa o Golden Set completo sob demanda diretamente pela interface."""
+        if runtime.service is None:
+            runtime.initialize()
+        if runtime.service is None:
+            raise HTTPException(status_code=503, detail=runtime.startup_error or "Serviço indisponível.")
+        try:
+            report = run_golden_evaluation(
+                service=runtime.service,
+                golden_path=cfg.golden_set_path,
+                reports_dir=cfg.reports_dir,
+            )
+            return {"available": True, **report}
+        except (ConfigurationError, ProviderAPIError) as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    @app.post("/api/v1/benchmark/run")
+    def executar_benchmark_ao_vivo() -> dict[str, Any]:
+        """Executa o Benchmark Seção vs Tamanho Fixo sob demanda diretamente pela interface."""
+        try:
+            embedder, _ = build_providers(cfg)
+            data = run_chunking_benchmark(settings=cfg, embedding_provider=embedder)
+            return {"available": True, **data}
+        except (ConfigurationError, ProviderAPIError) as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     return app
 

@@ -27,6 +27,9 @@
       <button type="button" class="nav-tab is-active" data-tab="copilot" aria-selected="true">
         Copiloto ao vivo
       </button>
+      <button type="button" class="nav-tab" data-tab="calculator" aria-selected="false">
+        Calculadora (Código)
+      </button>
       <button type="button" class="nav-tab" data-tab="golden" aria-selected="false">
         Golden Set &amp; Benchmark
       </button>
@@ -78,8 +81,9 @@
               <h1 class="empty-title">Pronto para apoiar o atendimento ao vivo</h1>
               <p class="empty-desc">
                 Digite a objeção ou selecione um cenário acima. O sistema busca somente em documentos
-                com metadado <code class="mono">status: vigente</code>, exige saída JSON validada e
-                audita em código se cada fonte e trecho existem literalmente na política.
+                com metadado <code class="mono">status: vigente</code>, exige saída JSON validada,
+                audita em código se cada fonte e trecho existem literalmente na política e mostra
+                quais promessas proibidas ou regras obsoletas de 2024 foram bloqueadas.
               </p>
               <div class="rules-strip">
                 <div class="rule-item">
@@ -94,7 +98,7 @@
                     <path d="M9 11L12 14L22 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
                     <path d="M21 12V19C21 20.1 20.1 21 19 21H5C3.9 21 3 20.1 3 19V5C3 3.9 3.9 3 5 3H16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
                   </svg>
-                  <span>Citação e trecho conferidos em código</span>
+                  <span>Trecho literal com highlight no documento</span>
                 </div>
                 <div class="rule-item">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -127,7 +131,7 @@
               <span class="mono muted-sm" id="retrievalLatency">—</span>
             </div>
             <div class="retrieved-list" id="retrievedList">
-              <p class="muted-text">Os chunks vigentes ranqueados por Vetorial + BM25 (RRF) aparecerão aqui.</p>
+              <p class="muted-text">Os chunks vigentes ranqueados aparecerão aqui.</p>
             </div>
           </div>
 
@@ -142,14 +146,101 @@
       </div>
     </section>
 
-    <!-- ==================== ABA 2: GOLDEN SET & BENCHMARK ==================== -->
+    <!-- ==================== ABA 2: CALCULADORA DE REGRAS (CÓDIGO) ==================== -->
+    <section class="tab-panel" id="tab-calculator" aria-label="Calculadora determinística de regras">
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">Motor Determinístico de Regras Comerciais</h1>
+          <p class="page-subtitle">
+            Regra 02 do edital: <strong>cálculo, prazo e comparação ficam em código Python puro</strong> (zero aritmética no LLM), usando <code class="mono" id="calcRefDate">DATA_REFERENCIA=2026-12-14</code> e as políticas <code class="mono">POL-01</code>, <code class="mono">POL-02</code>, <code class="mono">POL-03</code>, <code class="mono">POL-04</code> e <code class="mono">POL-09</code>.
+          </p>
+        </div>
+      </div>
+
+      <div class="split-panel">
+        <!-- Simulador de Pagamento e Descontos -->
+        <div class="panel-box">
+          <h2 class="section-title">Simulador de Pagamento, Parcelas e Descontos (POL-02 / POL-09)</h2>
+          <form id="paymentSimForm" class="calc-form">
+            <div class="form-row">
+              <div class="form-field">
+                <label for="simProgram">Programa (Catálogo 2027)</label>
+                <select id="simProgram" class="input-control"></select>
+              </div>
+              <div class="form-field">
+                <label for="simDeparture">Saída oficial</label>
+                <select id="simDeparture" class="input-control"></select>
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label>Descontos elegíveis (POL-09 — Regra de Ouro: não cumulativos)</label>
+              <div class="checkbox-grid" id="discountCheckboxes"></div>
+            </div>
+
+            <div class="form-actions">
+              <label class="inline-check">
+                <input type="checkbox" id="simAvista" />
+                <span>Simular pagamento à vista (Pix ou boleto · 5%)</span>
+              </label>
+              <button type="submit" class="btn btn-primary btn-sm">Calcular em código</button>
+            </div>
+          </form>
+
+          <div id="paymentSimResult" class="sim-result"></div>
+        </div>
+
+        <!-- Simulador de Cancelamento e Reembolso -->
+        <div class="panel-box">
+          <h2 class="section-title">Simulador de Cancelamento e Remarcação (POL-03)</h2>
+          <form id="cancelSimForm" class="calc-form">
+            <div class="form-row">
+              <div class="form-field">
+                <label for="cancelValue">Valor já pago à New Tech (R$)</label>
+                <input type="number" id="cancelValue" class="input-control mono" value="21900" min="350" step="100" required />
+              </div>
+              <div class="form-field">
+                <label for="cancelReason">Motivo</label>
+                <select id="cancelReason" class="input-control">
+                  <option value="desistencia">Desistência do aluno</option>
+                  <option value="visto_negado">Visto negado (documento oficial em até 15d)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-field">
+                <label for="cancelSigned">Data assinatura do contrato</label>
+                <input type="date" id="cancelSigned" class="input-control mono" value="2026-11-15" required />
+              </div>
+              <div class="form-field">
+                <label for="cancelDeparture">Data prevista de embarque</label>
+                <input type="date" id="cancelDeparture" class="input-control mono" value="2027-03-08" required />
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <span class="muted-sm mono">Pedido calculado em DATA_REFERENCIA (2026-12-14)</span>
+              <button type="submit" class="btn btn-primary btn-sm">Simular reembolso</button>
+            </div>
+          </form>
+
+          <div id="cancelSimResult" class="sim-result"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ABA 3: GOLDEN SET & BENCHMARK ==================== -->
     <section class="tab-panel" id="tab-golden" aria-label="Golden Set e Benchmark">
       <div class="page-head">
         <div>
           <h1 class="page-title">Avaliação do Golden Set &amp; Benchmark de Chunking</h1>
           <p class="page-subtitle" id="goldenMeta">Carregando resultados da última execução...</p>
         </div>
-        <button type="button" class="btn btn-secondary" id="refreshReportsBtn">Atualizar relatórios</button>
+        <div class="toolbar-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="runBenchmarkBtn">Rodar benchmark</button>
+          <button type="button" class="btn btn-primary btn-sm" id="runEvalBtn">Rodar Golden Set ao vivo</button>
+        </div>
       </div>
 
       <div class="kpi-strip" id="goldenKpis"></div>
@@ -157,14 +248,24 @@
       <div class="split-panel">
         <div class="panel-box">
           <h2 class="section-title">Benchmark: Chunking por Seção <code class="mono">##</code> vs. Tamanho Fixo</h2>
+          <div id="benchmarkChartWrap" class="chart-wrap"></div>
           <div class="table-wrap" id="benchmarkTableWrap">
             <p class="muted-text">Carregando benchmark...</p>
           </div>
         </div>
         <div class="panel-box">
-          <h2 class="section-title">Matriz de Abstenção (<code class="mono">não encontrei na base</code>)</h2>
+          <h2 class="section-title">Matriz de Abstenção &amp; Falha Conhecida</h2>
           <div id="abstentionWrap">
             <p class="muted-text">Carregando métricas de abstenção...</p>
+          </div>
+          <div class="known-failure-box">
+            <h3 class="kf-title">Falha conhecida registrada: caso <code class="mono">O17</code> (vocabulary mismatch)</h3>
+            <p class="kf-body">
+              Na objeção coloquial <em>"Não sei se vou conseguir ir, e se der algum problema antes da viagem?"</em>,
+              a ausência de termos explícitos de cancelamento/remarcação faz <code class="mono">POL-06/02/04</code> dominarem o Top-6 e
+              deixarem <code class="mono">POL-03</code> fora da janela. O copiloto prefere <strong>abster com segurança</strong> (falso negativo seguro) a inventar percentuais.
+            </p>
+            <p class="kf-next"><strong>Próximo passo (V2):</strong> Query Rewriting / Multi-Query + Cross-Encoder Reranker sobre Top-15.</p>
           </div>
         </div>
       </div>
@@ -194,7 +295,7 @@
       </div>
     </section>
 
-    <!-- ==================== ABA 3: BASE VIGENTE ==================== -->
+    <!-- ==================== ABA 4: BASE VIGENTE ==================== -->
     <section class="tab-panel" id="tab-knowledge" aria-label="Base de conhecimento vigente">
       <div class="page-head">
         <div>

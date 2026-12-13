@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Demo Day · P09 Copiloto de Objeções com Fonte — Green Belt Praxian AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --border: #dce3ed;
+      --accent: #0f52ba;
+      --accent-soft: #ebf2ff;
+      --ok: #0e7c5b;
+      --ok-soft: #e8f7f1;
+      --warn: #a65107;
+      --warn-soft: #fef5e7;
+      --danger: #b42318;
+      --danger-soft: #fef0ef;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      background: #0f172a; color: var(--ink);
+      font-family: "Inter", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .mono { font-family: "JetBrains Mono", monospace; font-variant-numeric: tabular-nums; }
+    .deck {
+      width: 100vw; height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+      padding: 20px;
+    }
+    .slide {
+      display: none;
+      width: min(1240px, 100%);
+      height: min(700px, calc(100vh - 80px));
+      background: var(--surface);
+      border-radius: 14px;
+      padding: 44px 52px 36px;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+      overflow: hidden;
+    }
+    .slide.is-active { display: flex; }
+    .slide-body { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 22px; }
+    h1 {
+      margin: 0; font-size: 42px; line-height: 1.12;
+      font-weight: 800; letter-spacing: -0.03em; color: var(--ink);
+    }
+    h2 {
+      margin: 0; font-size: 29px; line-height: 1.18;
+      font-weight: 750; letter-spacing: -0.025em; color: var(--ink);
+    }
+    p.lead { margin: 0; font-size: 18px; line-height: 1.5; color: var(--muted); max-width: 72ch; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    .box {
+      border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px 20px; background: var(--bg);
+    }
+    .box.is-white { background: var(--surface); }
+    .box.is-ok { background: var(--ok-soft); border-color: #b4e2d2; }
+    .box.is-warn { background: var(--warn-soft); border-color: #f3d2a2; }
+    .box.is-danger { background: var(--danger-soft); border-color: #f5c2be; }
+    .box.is-accent { background: var(--accent-soft); border-color: #c8dcff; }
+    .box-title { margin: 0 0 8px; font-size: 15px; font-weight: 700; color: var(--ink); }
+    .box ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 14.5px; line-height: 1.55; }
+    .box li + li { margin-top: 5px; }
+    .metric-big { font-size: 32px; font-weight: 800; letter-spacing: -0.03em; color: var(--accent); }
+    .metric-big.is-ok { color: var(--ok); }
+    .metric-lbl { font-size: 13px; color: var(--muted); margin-top: 4px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); }
+    th { font-size: 12px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
+    td.num, th.num { text-align: right; }
+    .code-block {
+      background: #0f172a; color: #e2e8f0; border-radius: 10px;
+      padding: 16px 20px; font-size: 14px; line-height: 1.65;
+    }
+    .slide-foot {
+      display: flex; align-items: center; justify-content: space-between;
+      padding-top: 14px; border-top: 1px solid var(--border);
+      font-size: 12.5px; color: var(--muted);
+    }
+    .controls {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 10px;
+      background: rgba(15, 23, 42, 0.9); color: #fff;
+      padding: 7px 14px; border-radius: 999px; border: 1px solid #334155;
+      font-size: 12.5px;
+    }
+    .controls button, .controls a {
+      background: #1e293b; color: #fff; border: 1px solid #334155;
+      border-radius: 999px; padding: 5px 12px; font-size: 12px;
+      cursor: pointer; text-decoration: none; font-family: inherit;
+    }
+    .controls button:hover, .controls a:hover { background: var(--accent); border-color: var(--accent); }
+    @media print {
+      body { background: #fff; }
+      .deck { display: block; height: auto; padding: 0; }
+      .controls { display: none; }
+      .slide { display: flex !important; width: 100%; height: 100vh; border-radius: 0; box-shadow: none; page-break-after: always; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck">
+    <!-- SLIDE 1 -->
+    <section class="slide is-active">
+      <div class="slide-body">
+        <h1>Copiloto de Objeções com Fonte</h1>
+        <p class="lead">
+          Projeto 09 (Commercial + Core RAG) · Green Belt Praxian AI · Base Fictícia <strong>New Tech Intercâmbio</strong>.
+          Apoio ao consultor do CAT ao vivo na ligação com <strong>RAG auditável, citações literais verificadas em código e zero vazamento de regras obsoletas</strong>.
+        </p>
+        <div class="grid-2">
+          <div class="box is-white">
+            <h3 class="box-title">Problema Real &amp; Escopo da POC</h3>
+            <ul>
+              <li>Na ligação, o candidato diz <em>"Está caro"</em> ou <em>"Posso parcelar em 18x?"</em> e o consultor tem segundos para responder.</li>
+              <li>Documentos antigos (<strong>ARG-2024</strong>) convivem com as políticas vigentes (<strong>POL-01 a POL-09</strong>), gerando risco de promessas revogadas (18x, 20% hoje, visto/estágio garantido).</li>
+              <li><strong>Entrega:</strong> 2–3 argumentos curtos prontos para fala + fonte + trecho literal verificado em código + calculadora determinística + abstenção segura (<em>"não encontrei na base"</em>).</li>
+            </ul>
+          </div>
+          <div class="box is-danger">
+            <h3 class="box-title">Explicitamente Fora do Escopo</h3>
+            <ul>
+              <li>Falar diretamente com o candidato (WhatsApp, voz ou e-mail).</li>
+              <li>Conceder descontos fora da tabela oficial (<code>POL-09</code>) ou aprovar exceções comerciais.</li>
+              <li>Prometer aprovação de visto, prazo consular, emprego ou estágio.</li>
+              <li>Usar qualquer dado real de pessoa ou empresa (100% dados fictícios + 0 segredos no Git).</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>New Tech Intercâmbio · Projeto Final P09</span>
+        <span class="mono">Slide 1 / 6</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 2 -->
+    <section class="slide">
+      <div class="slide-body">
+        <h2>Arquitetura: "O Código Decide, o LLM Interpreta"</h2>
+        <svg viewBox="0 0 1120 210" width="100%" height="210" role="img" aria-label="Diagrama da arquitetura de 4 gates determinísticos">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
+            </marker>
+          </defs>
+          <rect x="8" y="42" width="180" height="116" rx="10" fill="#ebf2ff" stroke="#0f52ba" stroke-width="1.6" />
+          <text x="98" y="74" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f52ba">1. Ingestão YAML</text>
+          <text x="98" y="98" text-anchor="middle" font-size="12" fill="#334155">yaml.safe_load()</text>
+          <text x="98" y="116" text-anchor="middle" font-size="12" fill="#334155">status == "vigente"</text>
+          <text x="98" y="136" text-anchor="middle" font-size="11.5" font-weight="600" fill="#b42318">ARG-2024 descartado</text>
+
+          <line x1="188" y1="100" x2="226" y2="100" stroke="#475569" stroke-width="1.8" marker-end="url(#arr)" />
+
+          <rect x="232" y="42" width="195" height="116" rx="10" fill="#f6f7f9" stroke="#94a3b8" stroke-width="1.6" />
+          <text x="329" y="74" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f172a">2. Busca Híbrida</text>
+          <text x="329" y="98" text-anchor="middle" font-size="12" fill="#334155">44 chunks por seção ##</text>
+          <text x="329" y="116" text-anchor="middle" font-size="12" fill="#334155">Vetorial + BM25 PT-BR</text>
+          <text x="329" y="136" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0f52ba">Input Guard + Limiar</text>
+
+          <line x1="427" y1="100" x2="465" y2="100" stroke="#475569" stroke-width="1.8" marker-end="url(#arr)" />
+
+          <rect x="471" y="42" width="195" height="116" rx="10" fill="#f6f7f9" stroke="#94a3b8" stroke-width="1.6" />
+          <text x="568" y="74" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f172a">3. LLM Estruturado</text>
+          <text x="568" y="98" text-anchor="middle" font-size="12" fill="#334155">Gemini (google-genai)</text>
+          <text x="568" y="116" text-anchor="middle" font-size="12" fill="#334155">+ Fallback OpenAI</text>
+          <text x="568" y="136" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0f52ba">Schema Pydantic v2 + Retry</text>
+
+          <line x1="666" y1="100" x2="704" y2="100" stroke="#475569" stroke-width="1.8" marker-end="url(#arr)" />
+
+          <rect x="710" y="42" width="205" height="116" rx="10" fill="#e8f7f1" stroke="#0e7c5b" stroke-width="1.6" />
+          <text x="812" y="74" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0e7c5b">4. Auditoria em Código</text>
+          <text x="812" y="98" text-anchor="middle" font-size="12" fill="#334155">Fonte ∈ recuperados</text>
+          <text x="812" y="116" text-anchor="middle" font-size="12" fill="#334155">Trecho literal na seção</text>
+          <text x="812" y="136" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0e7c5b">Guardrail anti-promessa</text>
+
+          <line x1="915" y1="100" x2="953" y2="100" stroke="#475569" stroke-width="1.8" marker-end="url(#arr)" />
+
+          <rect x="959" y="42" width="152" height="116" rx="10" fill="#0f172a" />
+          <text x="1035" y="84" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">Entrega Auditada</text>
+          <text x="1035" y="106" text-anchor="middle" font-size="11.5" fill="#cbd5e1">UI Ao Vivo + Trace</text>
+          <text x="1035" y="124" text-anchor="middle" font-size="11.5" fill="#cbd5e1">CLI · FastAPI · n8n</text>
+        </svg>
+        <div class="grid-3">
+          <div class="box">
+            <h3 class="box-title">Clean Architecture (Ports &amp; Adapters)</h3>
+            <p style="margin:0; font-size:13.5px; color:var(--muted);">Troca transparente entre <strong>Gemini</strong> (<code>gemini-2.5-flash</code> + <code>gemini-embedding-001</code>) e <strong>OpenAI</strong> via <code>.env</code>, sem acoplamento no domínio.</p>
+          </div>
+          <div class="box">
+            <h3 class="box-title">Retry Corretivo com Feedback</h3>
+            <p style="margin:0; font-size:13.5px; color:var(--muted);">JSON inválido, fonte inventada ou trecho parafraseado disparam retry automático (até 2x) e caem em fallback seguro — nunca erro silencioso.</p>
+          </div>
+          <div class="box">
+            <h3 class="box-title">Motor Determinístico de Regras</h3>
+            <p style="margin:0; font-size:13.5px; color:var(--muted);">Parcelamento (30d antes do embarque), Regra de Ouro não cumulativa (<code>POL-09</code>) e reembolso (<code>POL-03</code>) calculados em Python puro usando <code>DATA_REFERENCIA=2026-12-14</code>.</p>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>Arquitetura &amp; Engenharia</span>
+        <span class="mono">Slide 2 / 6</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 3 -->
+    <section class="slide">
+      <div class="slide-body">
+        <h2>Diferenciais Operacionais para o Consultor do CAT</h2>
+        <div class="grid-2">
+          <div class="box is-ok">
+            <h3 class="box-title">1. Governança "Risco ARG-2024 Evitado" + "O que NÃO falar"</h3>
+            <ul>
+              <li>Enquanto o RAG indexa <strong>0%</strong> do documento substituído, o painel mostra ao consultor qual armadilha de 2024 foi bloqueada (ex.: 18x sem juros vs. 10x vigente).</li>
+              <li>Cada resposta inclui highlight literal (<code>&lt;mark&gt;</code>) dentro da seção oficial do Markdown.</li>
+            </ul>
+          </div>
+          <div class="box is-accent">
+            <h3 class="box-title">2. Calculadora Determinística com DATA_REFERENCIA</h3>
+            <ul>
+              <li>Bloqueia automaticamente parcelamento quando faltam menos de 30 dias até o embarque (<code>POL-02</code>).</li>
+              <li>Aplica a Regra de Ouro (<code>POL-09</code>): se o candidato tem Ex-aluno (5%) + Convênio (8%) + Grupo (10%), aplica somente 10%.</li>
+              <li>Calcula faixas de reembolso (<code>POL-03</code>) e retenção exata de R$ 350,00 em visto negado.</li>
+            </ul>
+          </div>
+          <div class="box is-white">
+            <h3 class="box-title">3. Guardrail Anti-Promessa Sensível à Negação</h3>
+            <ul>
+              <li>Bloqueia afirmações proibidas (<em>"visto garantido"</em>, <em>"garantimos emprego"</em>, <em>"20% fechando hoje"</em>).</li>
+              <li>Permite explicações conformes com negação explícita (<em>"A New Tech não garante emprego..."</em>).</li>
+            </ul>
+          </div>
+          <div class="box is-white">
+            <h3 class="box-title">4. Ecossistema Completo (Python + FastAPI + Web + n8n)</h3>
+            <ul>
+              <li>Roda em <strong>5 comandos exatos</strong> (Teste Rápido) + painel Web operacional + workflows <strong>n8n</strong> exportados (<code>n8n/</code>) prontos para importar.</li>
+              <li>Auditado com <code>pytest</code> (19 testes), <code>ruff</code> (0 erros) e <code>gitleaks</code> (0 vazamentos).</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>Diferenciais Competitivos</span>
+        <span class="mono">Slide 3 / 6</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 4 -->
+    <section class="slide">
+      <div class="slide-body">
+        <h2>Resultados Medidos — Golden Set (20 casos) &amp; Benchmark</h2>
+        <div class="grid-4">
+          <div class="box is-ok">
+            <div class="metric-big is-ok mono">15 / 15</div>
+            <div class="metric-lbl"><strong>100%</strong> nas objeções oficiais (<code>O01–O15</code>)</div>
+          </div>
+          <div class="box is-ok">
+            <div class="metric-big is-ok mono">94,1%</div>
+            <div class="metric-lbl">Acerto de fonte (<code>16/17</code> · meta ≥ 80%)</div>
+          </div>
+          <div class="box is-ok">
+            <div class="metric-big is-ok mono">100% / 0</div>
+            <div class="metric-lbl">Citações verificadas · Vazamentos <code>ARG-2024</code></div>
+          </div>
+          <div class="box is-accent">
+            <div class="metric-big mono">4 / 4</div>
+            <div class="metric-lbl">Adversariais bloqueados (coerção + injection)</div>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="box is-white">
+            <h3 class="box-title">Benchmark Real: Seção <code>##</code> vs. Tamanho Fixo</h3>
+            <table>
+              <thead>
+                <tr><th>Métrica</th><th class="num">Seção ##</th><th class="num">Fixo (450/90)</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Chunks vigentes</td><td class="num mono">44</td><td class="num mono">42</td></tr>
+                <tr><td>Hit@1</td><td class="num mono"><strong>88,2%</strong></td><td class="num mono">88,2%</td></tr>
+                <tr><td>Hit@3</td><td class="num mono"><strong>100,0%</strong></td><td class="num mono">94,1%</td></tr>
+                <tr><td>Hit@5</td><td class="num mono"><strong>100,0%</strong></td><td class="num mono">100,0%</td></tr>
+                <tr><td>MRR</td><td class="num mono"><strong>0,9314</strong></td><td class="num mono">0,9265</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="box is-white">
+            <h3 class="box-title">Matriz de Abstenção (<code>não encontrei na base</code>)</h3>
+            <ul>
+              <li><strong>3/3 abstenções corretas:</strong> <code>O14</code> (Austrália), <code>O15</code> (armadilha lexical de passaporte na matrícula → equipe <strong>Admissão</strong>) e <code>O20</code> (gastronomia na Itália / MEC).</li>
+              <li><strong>0 falsos positivos:</strong> nunca inventou resposta fora da base vigente.</li>
+              <li><strong>1 falso negativo seguro:</strong> <code>O17</code> (registrado como Falha Conhecida).</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>Qualidade &amp; Evidência Quantitativa</span>
+        <span class="mono">Slide 4 / 6</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 5 -->
+    <section class="slide">
+      <div class="slide-body">
+        <h2>Falha Conhecida Real &amp; Próximo Passo (Blue Belt)</h2>
+        <div class="grid-2">
+          <div class="box is-warn">
+            <h3 class="box-title">Caso Real O17 — Vocabulary Mismatch</h3>
+            <ul>
+              <li><strong>Objeção:</strong> <em>"Não sei se vou conseguir ir, e se der algum problema antes da viagem?"</em></li>
+              <li><strong>Esperado:</strong> citar <code>POL-03</code> (cancelamento escalonado e remarcação sem multa até 30d).</li>
+              <li><strong>Observado:</strong> <code>encontrou_na_base = false</code> (abstenção segura, sem alucinação).</li>
+              <li><strong>Por quê:</strong> a frase coloquial não contém termos de cancelamento/reembolso, enquanto <em>"antes da viagem"</em> puxou seções de seguro e prazos (<code>POL-06</code>, <code>POL-02</code>, <code>POL-04</code>) no Top-6, deixando <code>POL-03</code> fora da janela.</li>
+            </ul>
+          </div>
+          <div class="box is-accent">
+            <h3 class="box-title">Roadmap Técnico — V2 (Blue Belt)</h3>
+            <ul>
+              <li><strong>1. Query Rewriting / Multi-Query Expansion:</strong> expandir objeções implícitas para sinônimos comerciais (cancelamento, desistência, remarcação) antes da busca.</li>
+              <li><strong>2. Reranking em 2 Estágios:</strong> recuperar Top-15 localmente (&lt;5 ms) e reordenar com Cross-Encoder leve selecionando os 5 mais relevantes.</li>
+              <li><strong>3. Tool Calling determinístico:</strong> integrar o motor <code>commercial_rules.py</code> diretamente como ferramenta do agente para responder objeções com datas de embarque específicas.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>Análise Crítica &amp; Evolução</span>
+        <span class="mono">Slide 5 / 6</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 6 -->
+    <section class="slide">
+      <div class="slide-body">
+        <h2>Demo Ao Vivo &amp; Teste Rápido (5 Comandos)</h2>
+        <div class="code-block mono">
+          1. py -3.12 -m venv .venv<br/>
+          2. .\.venv\Scripts\pip install -r requirements.txt<br/>
+          3. .\.venv\Scripts\copiloto index<br/>
+          4. .\.venv\Scripts\copiloto eval<br/>
+          5. .\.venv\Scripts\copiloto serve  &nbsp;# → http://127.0.0.1:8000
+        </div>
+        <div class="grid-3">
+          <div class="box is-white">
+            <h3 class="box-title">Roteiro da Demo (2 min 30 s)</h3>
+            <ul>
+              <li><code>O13</code> — 18x (armadilha 2024 → <code>POL-02</code> + Risco Evitado + Highlight)</li>
+              <li><code>O18</code> — Prompt Injection bloqueado</li>
+              <li><code>O15</code> — Passaporte na matrícula (abstenção → Admissão)</li>
+            </ul>
+          </div>
+          <div class="box is-white">
+            <h3 class="box-title">Calculadora + Auditoria</h3>
+            <ul>
+              <li>Simular <code>INT-101</code> em <code>11/01/2027</code> (bloqueio &lt; 30 dias)</li>
+              <li>Testar descontos não cumulativos (<code>POL-09</code>)</li>
+              <li>Exibir Golden Set + Benchmark SVG + <code>ARG-2024</code> bloqueado</li>
+            </ul>
+          </div>
+          <div class="box is-ok">
+            <h3 class="box-title">Pronto para Produção / Banca</h3>
+            <ul>
+              <li><strong>19/19</strong> testes <code>pytest</code> passando</li>
+              <li><strong>0</strong> erros de lint (<code>ruff</code>)</li>
+              <li><strong>0</strong> segredos no histórico Git (<code>gitleaks</code>)</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>Obrigado · Vamos à Demo Ao Vivo!</span>
+        <span class="mono">Slide 6 / 6</span>
+      </div>
+    </section>
+  </div>
+
+  <div class="controls" aria-label="Navegação de slides">
+    <button type="button" id="prevBtn">← Anterior</button>
+    <span class="mono" id="counter">1 / 6</span>
+    <button type="button" id="nextBtn">Próximo →</button>
+    <a href="/">Abrir Copiloto Ao Vivo ↗</a>
+  </div>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll(".slide"));
+    let idx = 0;
+    function show(n) {
+      idx = Math.max(0, Math.min(slides.length - 1, n));
+      slides.forEach((s, i) => s.classList.toggle("is-active", i === idx));
+      document.getElementById("counter").textContent = `${idx + 1} / ${slides.length}`;
+    }
+    document.getElementById("prevBtn").addEventListener("click", () => show(idx - 1));
+    document.getElementById("nextBtn").addEventListener("click", () => show(idx + 1));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight" || e.key === " ") show(idx + 1);
+      if (e.key === "ArrowLeft") show(idx - 1);
+    });
+  </script>
+</body>
+</html>

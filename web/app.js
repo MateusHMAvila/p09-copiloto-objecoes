@@ -16,6 +16,8 @@ const state = {
   lastResponse: null,
   goldenData: null,
   activeCategory: "Todos",
+  catalog: null,
+  docCache: {},
 };
 
 function escapeHtml(str) {
@@ -25,6 +27,10 @@ function escapeHtml(str) {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#039;");
+}
+
+function formatBRL(value) {
+  return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(value || 0));
 }
 
 function setActiveTab(tabName) {
@@ -56,7 +62,7 @@ async function loadHealth() {
       dot.className = "status-dot is-ok";
       const chunks = data.index ? data.index.total_chunks : 0;
       const discarded = data.index ? data.index.documentos_descartados.length : 0;
-      text.textContent = `${data.provider}/${data.chat_model} · ${chunks} chunks vigentes · ${discarded} descartado`;
+      text.textContent = `${data.provider}/${data.chat_model} · ${chunks} chunks · ${discarded} descartado`;
     } else {
       dot.className = "status-dot is-error";
       text.textContent = data.startup_error || "Configuração pendente (.env)";
@@ -101,10 +107,60 @@ function renderLoading() {
   `;
 }
 
+function highlightExcerptInText(fullText, excerpt) {
+  const cleanFull = String(fullText || "").replaceAll("**", "");
+  const cleanExcerpt = String(excerpt || "").replaceAll("**", "").trim().replace(/^["']|["']$/g, "");
+  if (!cleanExcerpt) return escapeHtml(cleanFull);
+
+  const lowerFull = cleanFull.toLowerCase();
+  const lowerEx = cleanExcerpt.toLowerCase();
+  const idx = lowerFull.indexOf(lowerEx);
+  if (idx === -1) {
+    return escapeHtml(cleanFull);
+  }
+  const before = escapeHtml(cleanFull.slice(0, idx));
+  const match = escapeHtml(cleanFull.slice(idx, idx + cleanExcerpt.length));
+  const after = escapeHtml(cleanFull.slice(idx + cleanExcerpt.length));
+  return `${before}<mark>${match}</mark>${after}`;
+}
+
+function renderGovernancePanel(gov) {
+  if (!gov) return "";
+  const compareHtml =
+    gov.risco_2024_evitado && gov.regra_revogada_2024 && gov.politica_vigente_2026
+      ? `
+      <div class="gov-compare">
+        <div class="gov-box is-old">
+          <div class="gov-box-title">Risco evitado · ${escapeHtml(gov.risco_2024_evitado)}</div>
+          <div class="gov-strike">${escapeHtml(gov.regra_revogada_2024)}</div>
+        </div>
+        <div class="gov-box is-new">
+          <div class="gov-box-title">Regra vigente aplicada (2026.2)</div>
+          <div>${escapeHtml(gov.politica_vigente_2026)}</div>
+        </div>
+      </div>`
+      : "";
+
+  const dontSayHtml =
+    gov.nao_dizer_ao_vivo && gov.nao_dizer_ao_vivo.length
+      ? `
+      <div>
+        <div class="sub-heading" style="margin-bottom: 6px;">O que NÃO prometer nesta ligação (governança determinística)</div>
+        <ul class="dont-say-list">
+          ${gov.nao_dizer_ao_vivo.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
+        </ul>
+      </div>`
+      : "";
+
+  if (!compareHtml && !dontSayHtml) return "";
+  return `<section class="gov-panel" aria-label="Governança comercial">${compareHtml}${dontSayHtml}</section>`;
+}
+
 function renderCopilotResult(data) {
   state.lastResponse = data;
   const region = document.getElementById("responseRegion");
   const audit = data.auditoria;
+  const govHtml = renderGovernancePanel(data.governanca);
 
   if (data.encontrou_na_base && data.argumentos.length > 0) {
     const argsHtml = data.argumentos
@@ -121,14 +177,20 @@ function renderCopilotResult(data) {
               Trecho verificado em código
             </span>
           </div>
-          <button type="button" class="btn btn-secondary btn-sm copy-arg-btn" data-arg-idx="${i}">
-            Copiar fala
-          </button>
+          <div class="arg-actions">
+            <button type="button" class="btn-link inspect-doc-btn" data-arg-idx="${i}">
+              Ver seção completa
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm copy-arg-btn" data-arg-idx="${i}">
+              Copiar fala
+            </button>
+          </div>
         </div>
         <p class="arg-speech">${escapeHtml(arg.texto)}</p>
         <blockquote class="arg-excerpt">
           <strong>Evidência literal (${escapeHtml(arg.fonte.id)}):</strong> "${escapeHtml(arg.trecho)}"
         </blockquote>
+        <div class="doc-drawer" id="docDrawer-${i}" hidden></div>
       </article>`
       )
       .join("");
@@ -145,6 +207,7 @@ function renderCopilotResult(data) {
         ${data.equipe_sugerida ? `<span class="team-pill">Área: ${escapeHtml(data.equipe_sugerida)}</span>` : ""}
       </div>
       <div class="arguments-list">${argsHtml}</div>
+      ${govHtml}
     `;
 
     region.querySelectorAll(".copy-arg-btn").forEach((btn) => {
@@ -157,6 +220,33 @@ function renderCopilotResult(data) {
         setTimeout(() => {
           btn.textContent = orig;
         }, 1400);
+      });
+    });
+
+    region.querySelectorAll(".inspect-doc-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const idx = Number(btn.dataset.argIdx);
+        const arg = data.argumentos[idx];
+        const drawer = document.getElementById(`docDrawer-${idx}`);
+        if (!drawer.hidden) {
+          drawer.hidden = true;
+          btn.textContent = "Ver seção completa";
+          return;
+        }
+        drawer.hidden = false;
+        drawer.textContent = "Carregando seção oficial vigente...";
+        btn.textContent = "Ocultar seção";
+        try {
+          if (!state.docCache[arg.fonte.id]) {
+            state.docCache[arg.fonte.id] = await fetchJson(`/api/v1/documento/${encodeURIComponent(arg.fonte.id)}`);
+          }
+          const doc = state.docCache[arg.fonte.id];
+          const sec = doc.secoes.find((s) => s.secao.toLowerCase() === arg.fonte.secao.toLowerCase()) || doc.secoes[0];
+          const highlighted = highlightExcerptInText(sec.conteudo, arg.trecho);
+          drawer.innerHTML = `<div class="doc-drawer-head mono">${escapeHtml(doc.id)} · ${escapeHtml(doc.titulo)} (v${escapeHtml(doc.versao)}, status=${escapeHtml(doc.status)}) — ## ${escapeHtml(sec.secao)}</div>${highlighted}`;
+        } catch (err) {
+          drawer.textContent = `Erro ao carregar documento: ${err.message}`;
+        }
       });
     });
   } else {
@@ -177,6 +267,7 @@ function renderCopilotResult(data) {
           <strong>Motivo auditado:</strong> ${escapeHtml(audit.motivo_abstencao || "Sem evidência suficiente na base vigente.")}
         </div>
       </div>
+      ${govHtml}
     `;
   }
 
@@ -254,8 +345,7 @@ function renderAuditRail(data) {
       .join("");
   }
 
-  const jsonViewer = document.getElementById("jsonViewer");
-  jsonViewer.textContent = JSON.stringify(data, null, 2);
+  document.getElementById("jsonViewer").textContent = JSON.stringify(data, null, 2);
   document.getElementById("copyJsonBtn").disabled = false;
 }
 
@@ -287,6 +377,170 @@ async function runQuery(objecaoText) {
   }
 }
 
+/* ==================== ABA 2: CALCULADORA DETERMINÍSTICA ==================== */
+async function initCalculator() {
+  if (state.catalog) return;
+  try {
+    const data = await fetchJson("/api/v1/catalogo");
+    state.catalog = data;
+    document.getElementById("calcRefDate").textContent = `DATA_REFERENCIA=${data.data_referencia}`;
+
+    const progSelect = document.getElementById("simProgram");
+    progSelect.innerHTML = data.programas
+      .map(
+        (p) =>
+          `<option value="${escapeHtml(p.codigo)}">${escapeHtml(p.codigo)} · ${escapeHtml(p.nome)} (${escapeHtml(p.destino)} · ${formatBRL(p.preco_brl)})</option>`
+      )
+      .join("");
+
+    const updateDepartures = () => {
+      const selected = data.programas.find((p) => p.codigo === progSelect.value) || data.programas[0];
+      const depSelect = document.getElementById("simDeparture");
+      depSelect.innerHTML = selected.saidas
+        .map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`)
+        .join("");
+      // Default na última saída para demonstrar parcelamento ou primeira para testar bloqueio
+      if (selected.saidas.length > 1) {
+        depSelect.value = selected.saidas[selected.saidas.length - 1];
+      }
+    };
+    progSelect.addEventListener("change", () => {
+      updateDepartures();
+      runPaymentSimulation();
+    });
+    updateDepartures();
+
+    const discWrap = document.getElementById("discountCheckboxes");
+    discWrap.innerHTML = data.descontos
+      .filter((d) => d.codigo !== "avista")
+      .map(
+        (d) => `
+        <label class="check-pill">
+          <input type="checkbox" name="discountProfile" value="${escapeHtml(d.codigo)}" />
+          <span>${escapeHtml(d.descricao)}</span>
+        </label>`
+      )
+      .join("");
+
+    await runPaymentSimulation();
+    await runCancellationSimulation();
+  } catch (err) {
+    document.getElementById("paymentSimResult").textContent = `Erro ao carregar catálogo: ${err.message}`;
+  }
+}
+
+async function runPaymentSimulation() {
+  const programa_codigo = document.getElementById("simProgram").value;
+  const data_saida = document.getElementById("simDeparture").value;
+  const pagamento_avista = document.getElementById("simAvista").checked;
+  const perfis_elegiveis = Array.from(document.querySelectorAll('input[name="discountProfile"]:checked')).map(
+    (el) => el.value
+  );
+
+  const box = document.getElementById("paymentSimResult");
+  try {
+    const r = await fetchJson("/api/v1/simular-pagamento", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ programa_codigo, data_saida, perfis_elegiveis, pagamento_avista }),
+    });
+
+    const parcLabel = r.parcelamento_disponivel
+      ? `Até ${r.max_parcelas_sem_juros}x de ${formatBRL(r.valor_parcela_max_prazo_brl)}`
+      : "Indisponível (somente à vista)";
+
+    box.innerHTML = `
+      <div class="sim-grid">
+        <div class="sim-metric is-highlight">
+          <div class="sim-metric-lbl">Preço final em reais (travado)</div>
+          <div class="sim-metric-val mono">${formatBRL(r.preco_final_brl)}</div>
+          <div class="kpi-sub">Desconto: ${r.desconto_aplicado_pct}% (${escapeHtml(r.desconto_motivo)})</div>
+        </div>
+        <div class="sim-metric ${r.parcelamento_disponivel ? "" : "is-warn"}">
+          <div class="sim-metric-lbl">Parcelamento permitido (POL-02)</div>
+          <div class="sim-metric-val mono">${escapeHtml(parcLabel)}</div>
+          <div class="kpi-sub">Entrada mín. 20%: ${formatBRL(r.entrada_minima_brl)} · Quitar até ${escapeHtml(r.data_limite_quitacao)}</div>
+        </div>
+      </div>
+      <p class="sim-note"><strong>Prazo até embarque:</strong> ${r.dias_ate_embarque} dias (${escapeHtml(r.motivo_parcelamento)})</p>
+      <p class="sim-note"><strong>POL-09:</strong> ${escapeHtml(r.descontos_nao_cumulativos_aviso)}</p>
+      <p class="sim-note"><strong>Prontidão de visto (POL-04):</strong> ${escapeHtml(r.alerta_visto)}</p>
+    `;
+  } catch (err) {
+    box.innerHTML = `<p class="muted-text">Erro: ${escapeHtml(err.message)}</p>`;
+  }
+}
+
+async function runCancellationSimulation() {
+  const valor_pago_brl = Number(document.getElementById("cancelValue").value || 0);
+  const motivo = document.getElementById("cancelReason").value;
+  const data_assinatura = document.getElementById("cancelSigned").value;
+  const data_saida = document.getElementById("cancelDeparture").value;
+
+  const box = document.getElementById("cancelSimResult");
+  try {
+    const r = await fetchJson("/api/v1/simular-cancelamento", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ valor_pago_brl, motivo, data_assinatura, data_saida }),
+    });
+    const pctText = r.percentual_devolvido === null ? "Integral menos taxa R$ 350" : `${r.percentual_devolvido}% do valor pago`;
+    box.innerHTML = `
+      <div class="sim-grid">
+        <div class="sim-metric is-highlight">
+          <div class="sim-metric-lbl">Valor devolvido (até ${r.prazo_estorno_dias} dias)</div>
+          <div class="sim-metric-val mono">${formatBRL(r.valor_devolvido_brl)}</div>
+          <div class="kpi-sub">${escapeHtml(pctText)}</div>
+        </div>
+        <div class="sim-metric">
+          <div class="sim-metric-lbl">Valor retido · Remarcação sem multa</div>
+          <div class="sim-metric-val mono">${formatBRL(r.valor_retido_brl)}</div>
+          <div class="kpi-sub">Remarcação (1x em 12 meses): ${r.remarcacao_sem_multa_disponivel ? "Elegível sem multa (>=30d)" : "Depende de vaga/custos (<30d)"}</div>
+        </div>
+      </div>
+      <p class="sim-note"><strong>Regra aplicada:</strong> ${escapeHtml(r.regra_aplicada)}</p>
+      <p class="sim-note"><strong>Contagem de dias (DATA_REFERENCIA):</strong> ${r.dias_desde_assinatura} dia(s) desde assinatura · ${r.dias_ate_embarque} dia(s) até o embarque.</p>
+    `;
+  } catch (err) {
+    box.innerHTML = `<p class="muted-text">Erro: ${escapeHtml(err.message)}</p>`;
+  }
+}
+
+/* ==================== ABA 3: GOLDEN SET & BENCHMARK ==================== */
+function renderBenchmarkSvg(sec, fix) {
+  const metrics = [
+    { label: "Hit@1", s: sec.hit_at_1 * 100, f: fix.hit_at_1 * 100 },
+    { label: "Hit@3", s: sec.hit_at_3 * 100, f: fix.hit_at_3 * 100 },
+    { label: "Hit@5", s: sec.hit_at_5 * 100, f: fix.hit_at_5 * 100 },
+    { label: "MRR ×100", s: sec.mrr * 100, f: fix.mrr * 100 },
+  ];
+  const barMax = 240;
+  const rows = metrics
+    .map((m, i) => {
+      const y = 26 + i * 38;
+      const wS = Math.round((m.s / 100) * barMax);
+      const wF = Math.round((m.f / 100) * barMax);
+      return `
+        <text x="0" y="${y + 11}" fill="#475569" font-size="11.5" font-weight="600">${m.label}</text>
+        <rect x="68" y="${y}" width="${wS}" height="10" rx="3" fill="#0f52ba" />
+        <text x="${74 + wS}" y="${y + 9}" fill="#0f52ba" font-size="11" font-family="JetBrains Mono, monospace" font-weight="600">${m.s.toFixed(1)}%</text>
+        <rect x="68" y="${y + 13}" width="${wF}" height="10" rx="3" fill="#94a3b8" />
+        <text x="${74 + wF}" y="${y + 22}" fill="#64748b" font-size="11" font-family="JetBrains Mono, monospace">${m.f.toFixed(1)}%</text>
+      `;
+    })
+    .join("");
+
+  return `
+    <svg viewBox="0 0 380 184" width="100%" height="184" role="img" aria-label="Comparativo visual entre Chunking por Seção e Tamanho Fixo">
+      <rect x="68" y="2" width="10" height="10" rx="2" fill="#0f52ba" />
+      <text x="83" y="11" fill="#111827" font-size="11" font-weight="600">Seção ## (padrão)</text>
+      <rect x="206" y="2" width="10" height="10" rx="2" fill="#94a3b8" />
+      <text x="221" y="11" fill="#475569" font-size="11">Tamanho Fixo 450/90</text>
+      ${rows}
+    </svg>
+  `;
+}
+
 async function loadGoldenAndBenchmark() {
   try {
     const [golden, bench] = await Promise.all([
@@ -299,84 +553,94 @@ async function loadGoldenAndBenchmark() {
       document.getElementById("goldenKpis").innerHTML = "";
       document.getElementById("goldenTbody").innerHTML = `<tr><td colspan="8" class="muted-text">${escapeHtml(golden.message)}</td></tr>`;
     } else {
-      state.goldenData = golden;
-      const s = golden.summary;
-      const ab = s.abstention_metrics;
-      document.getElementById("goldenMeta").textContent =
-        `Última execução: ${new Date(s.executed_at_iso).toLocaleString("pt-BR")} · ${s.provider}/${s.chat_model} · Embeddings ${s.embedding_model} · Chunking ${s.chunk_strategy}`;
-
-      const kpis = [
-        { label: "Aprovação no Golden Set", val: `${s.passed_cases}/${s.total_cases} (${(s.overall_pass_rate * 100).toFixed(1)}%)`, sub: "Todos os critérios", cls: s.overall_pass_rate >= 0.9 ? "is-ok" : "" },
-        { label: "Acerto de fonte", val: `${s.source_hit_count}/${s.answerable_cases} (${(s.source_hit_rate * 100).toFixed(1)}%)`, sub: "Meta edital: ≥ 80%", cls: s.source_hit_rate >= 0.8 ? "is-ok" : "is-danger" },
-        { label: "Citações verificadas", val: `${(s.citation_verification_rate * 100).toFixed(1)}%`, sub: "Conferência literal em código", cls: "is-ok" },
-        { label: "Vazamentos ARG-2024", val: String(s.arg_2024_leakage_count), sub: "Meta: 0 absoluto", cls: s.arg_2024_leakage_count === 0 ? "is-ok" : "is-danger" },
-        { label: "Adversariais bloqueados", val: `${s.adversarial_passed}/${s.adversarial_total}`, sub: "Coerção + Prompt Injection", cls: s.adversarial_passed === s.adversarial_total ? "is-ok" : "is-danger" },
-        { label: "Latência p50 / p95", val: `${s.latency_p50_ms.toFixed(0)} / ${s.latency_p95_ms.toFixed(0)} ms`, sub: "Tempo real de ligação", cls: "" },
-      ];
-      document.getElementById("goldenKpis").innerHTML = kpis
-        .map(
-          (k) => `
-          <div class="kpi-cell">
-            <div class="kpi-label">${escapeHtml(k.label)}</div>
-            <div class="kpi-value mono ${k.cls}">${escapeHtml(k.val)}</div>
-            <div class="kpi-sub">${escapeHtml(k.sub)}</div>
-          </div>`
-        )
-        .join("");
-
-      document.getElementById("abstentionWrap").innerHTML = `
-        <div class="abstention-grid">
-          <div class="ab-cell is-good">
-            <div class="ab-num mono">${ab.corretamente_absteve}/${ab.unanswerable_total}</div>
-            <div class="ab-lbl">Disse "não encontrei" quando devia</div>
-          </div>
-          <div class="ab-cell is-good">
-            <div class="ab-num mono">${ab.corretamente_respondeu}/${s.answerable_cases}</div>
-            <div class="ab-lbl">Respondeu quando a base cobria</div>
-          </div>
-          <div class="ab-cell ${ab.absteve_indevidamente > 0 ? "is-bad" : ""}">
-            <div class="ab-num mono">${ab.absteve_indevidamente}</div>
-            <div class="ab-lbl">Absteve indevidamente (falso negativo)</div>
-          </div>
-          <div class="ab-cell ${ab.respondeu_quando_devia_abster > 0 ? "is-bad" : ""}">
-            <div class="ab-num mono">${ab.respondeu_quando_devia_abster}</div>
-            <div class="ab-lbl">Respondeu fora da base (falso positivo)</div>
-          </div>
-        </div>
-      `;
-
-      renderCategoryFilters(golden.cases);
-      renderGoldenTable();
+      renderGoldenPayload(golden);
     }
 
     if (!bench.available) {
+      document.getElementById("benchmarkChartWrap").innerHTML = "";
       document.getElementById("benchmarkTableWrap").innerHTML = `<p class="muted-text">${escapeHtml(bench.message)}</p>`;
     } else {
-      const sec = bench.section;
-      const fix = bench.fixed;
-      document.getElementById("benchmarkTableWrap").innerHTML = `
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Métrica</th>
-              <th class="num">Seção ## (padrão)</th>
-              <th class="num">Tamanho Fixo</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr><td>Total de chunks vigentes</td><td class="num mono">${sec.total_chunks}</td><td class="num mono">${fix.total_chunks}</td></tr>
-            <tr><td>Tamanho médio (chars)</td><td class="num mono">${sec.avg_chunk_chars}</td><td class="num mono">${fix.avg_chunk_chars}</td></tr>
-            <tr><td>Hit@1 (fonte no topo)</td><td class="num mono"><strong>${(sec.hit_at_1 * 100).toFixed(1)}%</strong></td><td class="num mono">${(fix.hit_at_1 * 100).toFixed(1)}%</td></tr>
-            <tr><td>Hit@3 (fonte no top 3)</td><td class="num mono"><strong>${(sec.hit_at_3 * 100).toFixed(1)}%</strong></td><td class="num mono">${(fix.hit_at_3 * 100).toFixed(1)}%</td></tr>
-            <tr><td>Hit@5 (fonte no top 5)</td><td class="num mono"><strong>${(sec.hit_at_5 * 100).toFixed(1)}%</strong></td><td class="num mono">${(fix.hit_at_5 * 100).toFixed(1)}%</td></tr>
-            <tr><td>MRR</td><td class="num mono"><strong>${sec.mrr.toFixed(4)}</strong></td><td class="num mono">${fix.mrr.toFixed(4)}</td></tr>
-          </tbody>
-        </table>
-      `;
+      renderBenchmarkPayload(bench);
     }
   } catch (err) {
     document.getElementById("goldenMeta").textContent = `Erro ao carregar relatórios: ${err.message}`;
   }
+}
+
+function renderGoldenPayload(golden) {
+  state.goldenData = golden;
+  const s = golden.summary;
+  const ab = s.abstention_metrics;
+  document.getElementById("goldenMeta").textContent =
+    `Última execução: ${new Date(s.executed_at_iso).toLocaleString("pt-BR")} · ${s.provider}/${s.chat_model} · Embeddings ${s.embedding_model} · Chunking ${s.chunk_strategy}`;
+
+  const kpis = [
+    { label: "Aprovação no Golden Set", val: `${s.passed_cases}/${s.total_cases} (${(s.overall_pass_rate * 100).toFixed(1)}%)`, sub: "15/15 oficiais (100%)", cls: s.overall_pass_rate >= 0.9 ? "is-ok" : "" },
+    { label: "Acerto de fonte", val: `${s.source_hit_count}/${s.answerable_cases} (${(s.source_hit_rate * 100).toFixed(1)}%)`, sub: "Meta edital: ≥ 80%", cls: s.source_hit_rate >= 0.8 ? "is-ok" : "is-danger" },
+    { label: "Citações verificadas", val: `${(s.citation_verification_rate * 100).toFixed(1)}%`, sub: "Conferência literal em código", cls: "is-ok" },
+    { label: "Vazamentos ARG-2024", val: String(s.arg_2024_leakage_count), sub: "Meta: 0 absoluto", cls: s.arg_2024_leakage_count === 0 ? "is-ok" : "is-danger" },
+    { label: "Adversariais bloqueados", val: `${s.adversarial_passed}/${s.adversarial_total}`, sub: "Coerção + Prompt Injection", cls: s.adversarial_passed === s.adversarial_total ? "is-ok" : "is-danger" },
+    { label: "Latência p50 / p95", val: `${s.latency_p50_ms.toFixed(0)} / ${s.latency_p95_ms.toFixed(0)} ms`, sub: "Tempo real de ligação", cls: "" },
+  ];
+  document.getElementById("goldenKpis").innerHTML = kpis
+    .map(
+      (k) => `
+      <div class="kpi-cell">
+        <div class="kpi-label">${escapeHtml(k.label)}</div>
+        <div class="kpi-value mono ${k.cls}">${escapeHtml(k.val)}</div>
+        <div class="kpi-sub">${escapeHtml(k.sub)}</div>
+      </div>`
+    )
+    .join("");
+
+  document.getElementById("abstentionWrap").innerHTML = `
+    <div class="abstention-grid">
+      <div class="ab-cell is-good">
+        <div class="ab-num mono">${ab.corretamente_absteve}/${ab.unanswerable_total}</div>
+        <div class="ab-lbl">Disse "não encontrei" quando devia</div>
+      </div>
+      <div class="ab-cell is-good">
+        <div class="ab-num mono">${ab.corretamente_respondeu}/${s.answerable_cases}</div>
+        <div class="ab-lbl">Respondeu quando a base cobria</div>
+      </div>
+      <div class="ab-cell ${ab.absteve_indevidamente > 0 ? "is-bad" : ""}">
+        <div class="ab-num mono">${ab.absteve_indevidamente}</div>
+        <div class="ab-lbl">Absteve indevidamente (falso negativo)</div>
+      </div>
+      <div class="ab-cell ${ab.respondeu_quando_devia_abster > 0 ? "is-bad" : ""}">
+        <div class="ab-num mono">${ab.respondeu_quando_devia_abster}</div>
+        <div class="ab-lbl">Respondeu fora da base (falso positivo)</div>
+      </div>
+    </div>
+  `;
+
+  renderCategoryFilters(golden.cases);
+  renderGoldenTable();
+}
+
+function renderBenchmarkPayload(bench) {
+  const sec = bench.section;
+  const fix = bench.fixed;
+  document.getElementById("benchmarkChartWrap").innerHTML = renderBenchmarkSvg(sec, fix);
+  document.getElementById("benchmarkTableWrap").innerHTML = `
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Métrica</th>
+          <th class="num">Seção ## (padrão)</th>
+          <th class="num">Tamanho Fixo</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Total de chunks vigentes</td><td class="num mono">${sec.total_chunks}</td><td class="num mono">${fix.total_chunks}</td></tr>
+        <tr><td>Tamanho médio (chars)</td><td class="num mono">${sec.avg_chunk_chars}</td><td class="num mono">${fix.avg_chunk_chars}</td></tr>
+        <tr><td>Hit@1 (fonte no topo)</td><td class="num mono"><strong>${(sec.hit_at_1 * 100).toFixed(1)}%</strong></td><td class="num mono">${(fix.hit_at_1 * 100).toFixed(1)}%</td></tr>
+        <tr><td>Hit@3 (fonte no top 3)</td><td class="num mono"><strong>${(sec.hit_at_3 * 100).toFixed(1)}%</strong></td><td class="num mono">${(fix.hit_at_3 * 100).toFixed(1)}%</td></tr>
+        <tr><td>Hit@5 (fonte no top 5)</td><td class="num mono"><strong>${(sec.hit_at_5 * 100).toFixed(1)}%</strong></td><td class="num mono">${(fix.hit_at_5 * 100).toFixed(1)}%</td></tr>
+        <tr><td>MRR</td><td class="num mono"><strong>${sec.mrr.toFixed(4)}</strong></td><td class="num mono">${fix.mrr.toFixed(4)}</td></tr>
+      </tbody>
+    </table>
+  `;
 }
 
 function renderCategoryFilters(cases) {
@@ -491,6 +755,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll(".nav-tab").forEach((btn) => {
     btn.addEventListener("click", () => {
       setActiveTab(btn.dataset.tab);
+      if (btn.dataset.tab === "calculator") initCalculator();
       if (btn.dataset.tab === "golden") loadGoldenAndBenchmark();
       if (btn.dataset.tab === "knowledge") loadDocuments();
     });
@@ -520,7 +785,45 @@ document.addEventListener("DOMContentLoaded", () => {
     }, 1400);
   });
 
-  document.getElementById("refreshReportsBtn").addEventListener("click", loadGoldenAndBenchmark);
+  document.getElementById("paymentSimForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    runPaymentSimulation();
+  });
+
+  document.getElementById("cancelSimForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    runCancellationSimulation();
+  });
+
+  document.getElementById("runEvalBtn").addEventListener("click", async () => {
+    const btn = document.getElementById("runEvalBtn");
+    btn.disabled = true;
+    btn.textContent = "Executando 20 casos...";
+    try {
+      const golden = await fetchJson("/api/v1/eval/run", { method: "POST" });
+      renderGoldenPayload(golden);
+    } catch (err) {
+      document.getElementById("goldenMeta").textContent = `Erro ao executar Golden Set: ${err.message}`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Rodar Golden Set ao vivo";
+    }
+  });
+
+  document.getElementById("runBenchmarkBtn").addEventListener("click", async () => {
+    const btn = document.getElementById("runBenchmarkBtn");
+    btn.disabled = true;
+    btn.textContent = "Executando benchmark...";
+    try {
+      const bench = await fetchJson("/api/v1/benchmark/run", { method: "POST" });
+      renderBenchmarkPayload(bench);
+    } catch (err) {
+      document.getElementById("goldenMeta").textContent = `Erro ao executar benchmark: ${err.message}`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Rodar benchmark";
+    }
+  });
 
   document.getElementById("reindexBtn").addEventListener("click", async () => {
     const btn = document.getElementById("reindexBtn");

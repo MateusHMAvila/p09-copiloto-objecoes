@@ -167,6 +167,15 @@ class AuditSummary(BaseModel):
     latencia_ms: StageLatencyMs = Field(default_factory=StageLatencyMs)
 
 
+class GovernancaComercial(BaseModel):
+    """Alertas determinísticos em código: o que NÃO dizer ao vivo e risco ARG-2024 evitado."""
+
+    risco_2024_evitado: str | None = None
+    regra_revogada_2024: str | None = None
+    politica_vigente_2026: str | None = None
+    nao_dizer_ao_vivo: list[str] = Field(default_factory=list)
+
+
 class CopilotoResponse(BaseModel):
     """Contrato final devolvido pela CLI e API — compatível com o schema oficial do P09."""
 
@@ -176,6 +185,7 @@ class CopilotoResponse(BaseModel):
     equipe_sugerida: EquipeResponsavel | None = None
     argumentos: list[Argumento] = Field(default_factory=list)
     trechos_recuperados: list[TrechoRecuperado] = Field(default_factory=list)
+    governanca: GovernancaComercial | None = None
     auditoria: AuditSummary
 
 
