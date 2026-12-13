@@ -285,6 +285,10 @@
           <p class="page-subtitle" id="goldenMeta">Carregando resultados da última execução...</p>
         </div>
         <div class="toolbar-actions">
+          <div class="seg-control" role="group" aria-label="Conjunto avaliado">
+            <button type="button" class="seg-btn is-active" data-set="golden" aria-pressed="true">Golden set</button>
+            <button type="button" class="seg-btn" data-set="inedito" aria-pressed="false">Inéditos</button>
+          </div>
           <button type="button" class="btn btn-secondary btn-sm" id="runBenchmarkBtn">Rodar benchmark</button>
           <button type="button" class="btn btn-primary btn-sm" id="runEvalBtn">Rodar Golden Set ao vivo</button>
         </div>
@@ -305,7 +309,7 @@
           <div id="abstentionWrap">
             <p class="muted-text">Carregando métricas de abstenção...</p>
           </div>
-          <div class="known-failure-box">
+          <div class="known-failure-box" id="knownFailureBox">
             <h3 class="kf-title">Falha conhecida registrada: caso <code class="mono">O17</code> (vocabulary mismatch)</h3>
             <p class="kf-body">
               Na objeção coloquial <em>"Não sei se vou conseguir ir, e se der algum problema antes da viagem?"</em>,
@@ -319,7 +323,7 @@
 
       <div class="panel-box">
         <div class="table-toolbar">
-          <h2 class="section-title">Casos do Golden Set</h2>
+          <h2 class="section-title" id="goldenTableTitle">Casos do Golden Set</h2>
           <div class="filter-group" id="categoryFilters" role="group" aria-label="Filtrar por categoria"></div>
         </div>
         <div class="table-wrap">
@@ -331,6 +335,7 @@
                 <th>Objeção</th>
                 <th>Esperado</th>
                 <th>Obtido</th>
+                <th class="num" title="Argumentos entregues (a regra do edital é 2 ou 3)">Args</th>
                 <th>Status</th>
                 <th class="num">Latência</th>
                 <th>Ação</th>

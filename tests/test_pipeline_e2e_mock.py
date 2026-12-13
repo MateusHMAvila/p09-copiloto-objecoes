@@ -146,6 +146,56 @@ def test_retrieval_threshold_gate_abstains_without_calling_llm(tmp_path: Path) -
     assert "não encontrei na base" in resp.mensagem_atendente.lower()
 
 
+class RecordingLLM(ScriptedLLM):
+    """ScriptedLLM que guarda os prompts recebidos, para conferir o feedback de correção."""
+
+    def __init__(self, responses: list[LLMGenerationPayload | Exception]) -> None:
+        super().__init__(responses)
+        self.user_prompts: list[str] = []
+
+    def generate_structured(self, system_prompt: str, user_prompt: str) -> LLMGenerationPayload:
+        self.user_prompts.append(user_prompt)
+        return super().generate_structured(system_prompt, user_prompt)
+
+
+def test_verified_arguments_accumulate_across_retries_to_reach_two(tmp_path: Path) -> None:
+    settings, store, embedder = _build_offline_store(tmp_path)
+
+    def _payload(texto: str, trecho: str) -> LLMGenerationPayload:
+        return LLMGenerationPayload(
+            encontrou_na_base=True,
+            justificativa_evidencia="POL-02 responde.",
+            equipe_sugerida="Financeiro",
+            argumentos=[
+                Argumento(
+                    texto=texto,
+                    fonte=FonteCitada(id="POL-02", secao="Formas de pagamento"),
+                    trecho=trecho,
+                )
+            ],
+        )
+
+    first = _payload(
+        "O parcelamento vigente é com entrada mínima de 20% e o restante em até 10 parcelas sem juros.",
+        "entrada mínima de 20% e o restante em até 10 parcelas sem juros.",
+    )
+    second = _payload(
+        "Pagando à vista por Pix ou boleto, o candidato tem 5% de desconto.",
+        "5% de desconto sobre o preço do programa.",
+    )
+    llm = RecordingLLM([first, second])
+    service = CopilotService(settings, store, embedder, llm)
+
+    resp = service.answer_objection("Posso parcelar em 18 vezes? Formas de pagamento")
+    assert resp.encontrou_na_base is True
+    assert resp.auditoria.tentativas_llm == 2
+    assert len(resp.argumentos) == 2
+    # O retry diz ao modelo quantos argumentos passaram e quais fontes ele pode citar
+    assert "Só 1 argumento(s)" in llm.user_prompts[1]
+    assert "As ÚNICAS fontes que podem ser citadas" in llm.user_prompts[1]
+    assert "POL-02 · Formas de pagamento" in llm.user_prompts[1]
+
+
 def test_explicit_abstention_for_passport_at_enrollment_routes_to_admissao(tmp_path: Path) -> None:
     settings, store, embedder = _build_offline_store(tmp_path)
     abstain_payload = LLMGenerationPayload(

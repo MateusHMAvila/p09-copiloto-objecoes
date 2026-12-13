@@ -49,18 +49,21 @@ Voltar à aba **Copiloto ao vivo** e clicar nos cenários rápidos (1 clique cad
 Abrir a aba **Golden Set & Benchmark**:
 - Mostrar os números reais medidos:
   - **15/15 (100%)** nas objeções oficiais do pacote P09; **19/20 (95%)** no Golden Set expandido (incluindo ambíguos e prompt injections).
-  - **94,1%** de acerto de fonte (meta do edital: ≥ 80%), **100%** de citações verificadas em código, **0** vazamentos do `ARG-2024` e **4/4** adversariais bloqueados.
+  - **94,1%** de acerto de fonte (meta do edital: ≥ 80%), **16/16** respostas com 2 ou 3 argumentos, **100%** dos trechos reverificados contra o arquivo no disco, **0** vazamentos do `ARG-2024` e **4/4** adversariais bloqueados.
+  - **12 objeções inéditas** (`data/holdout_set.json`, gabarito escrito antes de rodar, prompt sem ajuste depois): **10/12** aprovadas e fonte certa em **8/10**, o mínimo do edital. Mostra que o resultado não é decoreba do golden set. Para mostrar, clicar em **Inéditos** no seletor do alto da aba (ao lado de "Rodar benchmark"); o quadro de falha passa a explicar `H01` e `H12`.
   - **Matriz de abstenção:** 3/3 abstenções corretas, 0 falsos positivos!
 - Mostrar a tabela do **Benchmark de Chunking** (pedido explícito do `LEIA-ME.md`):
   - **Seção `##` venceu Tamanho Fixo** com **Hit@3 = 100%** e **MRR = 0,9314** (vs. 94,1% e 0,9265), mantendo tabelas intactas.
-- Mencionar os **15 testes automatizados (`pytest`)** + varredura de segredos (`gitleaks`) + Teste Rápido em 5 comandos.
+- Mencionar os **56 testes automatizados (`pytest`)**, incluindo 27 frases de regressão do guardrail anti-promessa e a varredura de chaves nos arquivos versionados, + Teste Rápido em 5 comandos.
 
 ### 6:30 – 8:00 · Falha Conhecida & Próximo Passo (1 min 30 s)
 - Mostrar transparentemente o **único FAIL** na tabela do Golden Set: **`O17`** (*"Não sei se vou conseguir ir, e se der algum problema antes da viagem?"*).
 - Explicar **por que falhou** (sem enrolação): *vocabulary mismatch* — a frase coloquial não cita *"cancelar"*, *"desistir"* ou *"remarcar"*, enquanto *"antes da viagem"* puxou seções de seguro e prazos (`POL-06`, `POL-02`, `POL-04`), deixando `POL-03` fora do Top 6; fiel aos guardrails, o copiloto preferiu abster (falso negativo seguro) a inventar percentuais.
+- **Os inéditos confirmam a causa:** `H01` (*"Meu primo fechou em 18 vezes, por que eu não posso?"*) não trouxe a `POL-02` e saiu com 2 citações literais, porém fora do assunto. Lição honesta: a verificação em código garante **fidelidade**, não **relevância**. O painel determinístico ainda mostrou a regra vigente (10x) e nenhuma promessa de 18x saiu.
 - **Próximo passo (Blue Belt / V2):**
   1. **Query Rewriting / Multi-Query** + **Cross-Encoder Reranker** sobre Top-15 para capturar objeções coloquiais implícitas.
-  2. **Ferramenta determinística de cálculo** em Python (usando `DATA_REFERENCIA`) para responder quantas parcelas cabem até 30 dias antes de uma data de embarque específica.
+  2. **Checagem de relevância** depois da verificação literal (lição do `H01`).
+  3. **Ligar ao chat a calculadora determinística** que já existe na API (`/api/v1/simular-pagamento`), para objeções com data de embarque específica.
 - Encerrar abrindo para os 5 minutos de perguntas.
 
 ---
@@ -68,4 +71,5 @@ Abrir a aba **Golden Set & Benchmark**:
 ## Respostas Prontas para Perguntas Difíceis da Banca (5 min Q&A)
 - **"Por que Python + busca local em vez de banco vetorial pesado?"** → Para dezenas ou milhares de seções de política, `numpy float32` + BM25 em memória busca em < 5 ms, zera dependências externas de infra no Teste Rápido (5 comandos) e usa a interface `Ports & Adapters` — trocar para `pgvector` ou `Qdrant` exige implementar só o adapter de storage.
 - **"Como vocês garantem que o LLM não inventa o trecho?"** → O `citation_verifier.py` valida em código se `(id, secao)` está no conjunto exato de `trechos_recuperados` daquela consulta E se o `trecho` (normalizando apenas negrito/pipes/espaços) é substring literal contígua (sem `...`) do chunk vigente. Se falhar, dispara retry automático com feedback específico; se persistir, descarta o argumento.
+- **"Os números foram medidos com qual modelo?"** → Os relatórios versionados registram o provedor e o modelo usados em cada rodada (`provider`, `chat_model` e `embedding_model` no JSON). Rodar `copiloto eval` com a outra chave refaz a medição em cerca de 75 s.
 - **"E se a cota ou API do Gemini cair?"** → A arquitetura já implementa `LLMProvider`/`EmbeddingProvider` plugáveis: Gemini (`google-genai`) é o padrão oficial e OpenAI atua como fallback imediato via `.env`.

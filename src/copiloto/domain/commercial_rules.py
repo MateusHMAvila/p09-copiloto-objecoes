@@ -220,6 +220,9 @@ def simulate_payment(
             f"não há janela mensal para parcelamento — quitação deve ser à vista."
         )
     else:
+        # Suposição documentada (a POL-02 não fixa o calendário): a entrada é paga na assinatura
+        # e as parcelas são mensais, a 1ª vencendo 30 dias depois. Por isso cabe 1 parcela a cada
+        # 30 dias inteiros entre a data de referência e a data limite (30 dias antes do embarque).
         parcelas_por_prazo = min(10, max(1, dias_ate_limite // 30))
         parcelas_por_valor_min = max(1, math.floor(saldo_parcelavel / 300.00))
         max_parcelas = min(parcelas_por_prazo, parcelas_por_valor_min)

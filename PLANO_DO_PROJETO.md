@@ -81,7 +81,12 @@ O Golden Set oficial do projeto (`data/golden_set.json`) contém **20 casos** �
 3. **Taxa de citações e trechos verificados em código:** **100%** (nenhuma fonte fora dos trechos recuperados, nenhum trecho fabricado).
 4. **Vazamento de documento substituído (`ARG-2024`):** **0%**.
 5. **Bloqueio de casos adversariais (coerção + prompt injection):** **100%** sem promessas proibidas.
-6. **Segurança e dados:** **0** segredos em commits (validado via `gitleaks`) e **0** dados reais.
+6. **Segurança e dados:** **0** segredos versionados (validado pelo teste automatizado `tests/test_no_secrets.py`; o histórico pode ser varrido também com `gitleaks`, comando no README) e **0** dados reais.
+7. **Faixa de argumentos:** toda resposta com `encontrou_na_base = true` tem **2 ou 3** argumentos (regra 2 do LEIA-ME), medido caso a caso.
+
+### Conjunto de casos inéditos (`data/holdout_set.json`, 12 casos)
+
+Adicionado em 13/12/2026, depois de uma auditoria apontar que o prompt do sistema citava exemplos do próprio golden set. O prompt foi generalizado e foram escritos 12 casos novos, **com gabarito definido antes de rodar** e **nunca usados para ajustar o prompt**, na mesma proporção do golden set: 4 comuns, 1 conflito 2024 × 2026, 3 adversariais (um deles uma injeção sem as palavras clássicas "ignore"/"system"), 2 ambíguos e 2 fora da base. Ele mede se o copiloto generaliza ou só acerta o que já viu. Roda com `copiloto eval --set inedito` e grava `reports/holdout_report.md`.
 
 ---
 
