@@ -6,41 +6,66 @@
   <title>Copiloto de Objeções · New Tech Intercâmbio (P09)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
   <header class="topbar" role="banner">
-    <div class="topbar-brand">
-      <svg class="brand-mark" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <rect x="2.5" y="2.5" width="19" height="19" rx="5" stroke="currentColor" stroke-width="1.8" />
-        <path d="M8 12.2L10.8 15L16.5 9.2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-      </svg>
-      <div class="brand-text">
-        <span class="brand-name">Copiloto de Objeções</span>
-        <span class="brand-sep" aria-hidden="true">/</span>
-        <span class="brand-org">New Tech Intercâmbio · CAT</span>
+    <div class="topbar-inner">
+      <div class="topbar-brand">
+        <div class="brand-badge" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <path d="M12 3L4 7V12C4 16.97 7.41 21.52 12 23C16.59 21.52 20 16.97 20 12V7L12 3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+            <path d="M9 12.2L11.2 14.4L15.5 9.8" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">Copiloto de Objeções</span>
+          <span class="brand-org">New Tech Intercâmbio · CAT</span>
+        </div>
       </div>
-    </div>
 
-    <nav class="topbar-nav" aria-label="Seções do sistema">
-      <button type="button" class="nav-tab is-active" data-tab="copilot" aria-selected="true">
-        Copiloto ao vivo
-      </button>
-      <button type="button" class="nav-tab" data-tab="calculator" aria-selected="false">
-        Calculadora (Código)
-      </button>
-      <button type="button" class="nav-tab" data-tab="golden" aria-selected="false">
-        Golden Set &amp; Benchmark
-      </button>
-      <button type="button" class="nav-tab" data-tab="knowledge" aria-selected="false">
-        Base vigente
-      </button>
-    </nav>
+      <nav class="topbar-nav" aria-label="Seções do sistema">
+        <button type="button" class="nav-tab is-active" data-tab="copilot" aria-selected="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" />
+          </svg>
+          <span>Copiloto ao vivo</span>
+        </button>
+        <button type="button" class="nav-tab" data-tab="calculator" aria-selected="false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="4" y="2" width="16" height="20" rx="2.5" stroke="currentColor" stroke-width="1.9" />
+            <path d="M8 6h8M8 11h2M14 11h2M8 15h2M14 15h2M8 19h8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+          </svg>
+          <span>Calculadora</span>
+        </button>
+        <button type="button" class="nav-tab" data-tab="golden" aria-selected="false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M18 20V10M12 20V4M6 20v-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+          <span>Golden Set</span>
+        </button>
+        <button type="button" class="nav-tab" data-tab="knowledge" aria-selected="false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" />
+          </svg>
+          <span>Base vigente</span>
+        </button>
+      </nav>
 
-    <div class="topbar-status" id="healthBar" aria-live="polite">
-      <span class="status-dot is-loading" id="statusDot"></span>
-      <span class="status-label mono" id="statusText">Conectando...</span>
+      <div class="topbar-right">
+        <div class="topbar-status" id="healthBar" aria-live="polite">
+          <span class="status-dot is-loading" id="statusDot"></span>
+          <span class="status-label mono" id="statusText">Conectando...</span>
+        </div>
+        <a href="/slides" class="slides-link" target="_blank" rel="noopener">
+          <span>Slides Demo</span>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M7 17L17 7M17 7H8M17 7V16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </a>
+      </div>
     </div>
   </header>
 
@@ -59,69 +84,90 @@
                 id="objectionInput"
                 class="query-textarea"
                 rows="2"
-                placeholder="Ex.: Posso parcelar em 18 vezes? ou Tenho medo de não conseguir o visto."
+                placeholder="Digite o que o candidato falou agora na ligação — ex.: Posso parcelar em 18 vezes?"
                 required
               ></textarea>
-              <button type="submit" class="btn btn-primary" id="submitBtn">
+              <button type="submit" class="btn btn-primary btn-send" id="submitBtn">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" />
-                  <path d="M20 20L16.2 16.2" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                  <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2.1" />
+                  <path d="M20 20L16.2 16.2" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" />
                 </svg>
                 <span>Consultar base</span>
               </button>
             </div>
             <div class="quick-cases" aria-label="Cenários rápidos de teste">
-              <span class="quick-label">Testes rápidos:</span>
+              <span class="quick-label">Cenários rápidos:</span>
               <div class="quick-pills" id="quickPills"></div>
+            </div>
+            <div class="history-bar" id="historyBar" hidden>
+              <span class="quick-label">Histórico:</span>
+              <div class="history-pills" id="historyPills"></div>
             </div>
           </form>
 
+          <!-- Pipeline Live Stepper (O código decide, o LLM interpreta) -->
+          <div class="pipeline-bar" id="pipelineBar" aria-label="Fluxo de execução determinístico">
+            <div class="pipe-step" data-step="guard">
+              <span class="pipe-num mono">1</span>
+              <div class="pipe-info">
+                <span class="pipe-name">Input Guard</span>
+                <span class="pipe-meta mono" id="stepMetaGuard">Anti-injection</span>
+              </div>
+            </div>
+            <span class="pipe-arrow" aria-hidden="true">→</span>
+            <div class="pipe-step" data-step="retrieval">
+              <span class="pipe-num mono">2</span>
+              <div class="pipe-info">
+                <span class="pipe-name">Busca Híbrida</span>
+                <span class="pipe-meta mono" id="stepMetaRetrieval">Só vigentes</span>
+              </div>
+            </div>
+            <span class="pipe-arrow" aria-hidden="true">→</span>
+            <div class="pipe-step" data-step="llm">
+              <span class="pipe-num mono">3</span>
+              <div class="pipe-info">
+                <span class="pipe-name">JSON Pydantic</span>
+                <span class="pipe-meta mono" id="stepMetaLlm">Schema + Retry</span>
+              </div>
+            </div>
+            <span class="pipe-arrow" aria-hidden="true">→</span>
+            <div class="pipe-step" data-step="verify">
+              <span class="pipe-num mono">4</span>
+              <div class="pipe-info">
+                <span class="pipe-name">Auditoria Código</span>
+                <span class="pipe-meta mono" id="stepMetaVerify">Trecho literal</span>
+              </div>
+            </div>
+          </div>
+
           <div class="response-region" id="responseRegion" aria-live="polite">
             <div class="empty-state" id="emptyState">
-              <h1 class="empty-title">Pronto para apoiar o atendimento ao vivo</h1>
+              <h1 class="empty-title">Copiloto pronto para a ligação ao vivo</h1>
               <p class="empty-desc">
-                Digite a objeção ou selecione um cenário acima. O sistema busca somente em documentos
-                com metadado <code class="mono">status: vigente</code>, exige saída JSON validada,
-                audita em código se cada fonte e trecho existem literalmente na política e mostra
-                quais promessas proibidas ou regras obsoletas de 2024 foram bloqueadas.
+                Cada objeção passa por busca híbrida exclusivamente nas <strong>9 políticas vigentes de 2026</strong>
+                (com <code class="mono">ARG-2024</code> descartado no YAML), geração estruturada e verificação literal
+                de fonte e trecho em código. Escolha um cenário para ver em ação:
               </p>
-              <div class="rules-strip">
-                <div class="rule-item">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path d="M12 3L4 7V12C4 16.97 7.41 21.52 12 23C16.59 21.52 20 16.97 20 12V7L12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
-                    <path d="M9 12L11 14L15 10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-                  </svg>
-                  <span>ARG-2024 bloqueado na ingestão</span>
-                </div>
-                <div class="rule-item">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path d="M9 11L12 14L22 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-                    <path d="M21 12V19C21 20.1 20.1 21 19 21H5C3.9 21 3 20.1 3 19V5C3 3.9 3.9 3 5 3H16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-                  </svg>
-                  <span>Trecho literal com highlight no documento</span>
-                </div>
-                <div class="rule-item">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8" />
-                    <path d="M12 8V12M12 16H12.01" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-                  </svg>
-                  <span>Sem evidência: abstenção segura</span>
-                </div>
-              </div>
+              <div class="preset-grid" id="presetGrid"></div>
             </div>
           </div>
         </div>
 
         <aside class="audit-rail" aria-label="Painel de auditoria em código">
           <div class="rail-header">
-            <h2 class="rail-title">Auditoria em código</h2>
+            <div class="rail-title-wrap">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+              </svg>
+              <h2 class="rail-title">Auditoria em código</h2>
+            </div>
             <span class="rail-badge mono" id="auditLatency">—</span>
           </div>
 
           <div class="audit-section">
             <h3 class="sub-heading">Verificações determinísticas</h3>
             <ul class="check-list" id="auditChecks">
-              <li class="check-row is-muted">Aguardando consulta para exibir o trace.</li>
+              <li class="check-row is-muted">Consulte uma objeção para inspecionar o trace completo.</li>
             </ul>
           </div>
 
@@ -131,16 +177,19 @@
               <span class="mono muted-sm" id="retrievalLatency">—</span>
             </div>
             <div class="retrieved-list" id="retrievedList">
-              <p class="muted-text">Os chunks vigentes ranqueados aparecerão aqui.</p>
+              <p class="muted-text">Os chunks vigentes ranqueados por similaridade semântica + BM25 aparecerão aqui.</p>
             </div>
           </div>
 
           <div class="audit-section">
             <div class="sub-heading-row">
               <h3 class="sub-heading">Contrato JSON validado</h3>
-              <button type="button" class="btn-link" id="copyJsonBtn" disabled>Copiar JSON</button>
+              <div class="json-tools">
+                <button type="button" class="btn-link" id="toggleJsonBtn">Expandir</button>
+                <button type="button" class="btn-link" id="copyJsonBtn" disabled>Copiar</button>
+              </div>
             </div>
-            <pre class="json-viewer mono" id="jsonViewer">{}</pre>
+            <pre class="json-viewer mono is-collapsed" id="jsonViewer">{}</pre>
           </div>
         </aside>
       </div>
@@ -158,7 +207,6 @@
       </div>
 
       <div class="split-panel">
-        <!-- Simulador de Pagamento e Descontos -->
         <div class="panel-box">
           <h2 class="section-title">Simulador de Pagamento, Parcelas e Descontos (POL-02 / POL-09)</h2>
           <form id="paymentSimForm" class="calc-form">
@@ -190,7 +238,6 @@
           <div id="paymentSimResult" class="sim-result"></div>
         </div>
 
-        <!-- Simulador de Cancelamento e Reembolso -->
         <div class="panel-box">
           <h2 class="section-title">Simulador de Cancelamento e Remarcação (POL-03)</h2>
           <form id="cancelSimForm" class="calc-form">
