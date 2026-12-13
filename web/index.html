@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Copiloto de Objeções · New Tech Intercâmbio (P09)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar" role="banner">
+    <div class="topbar-brand">
+      <svg class="brand-mark" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect x="2.5" y="2.5" width="19" height="19" rx="5" stroke="currentColor" stroke-width="1.8" />
+        <path d="M8 12.2L10.8 15L16.5 9.2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <div class="brand-text">
+        <span class="brand-name">Copiloto de Objeções</span>
+        <span class="brand-sep" aria-hidden="true">/</span>
+        <span class="brand-org">New Tech Intercâmbio · CAT</span>
+      </div>
+    </div>
+
+    <nav class="topbar-nav" aria-label="Seções do sistema">
+      <button type="button" class="nav-tab is-active" data-tab="copilot" aria-selected="true">
+        Copiloto ao vivo
+      </button>
+      <button type="button" class="nav-tab" data-tab="golden" aria-selected="false">
+        Golden Set &amp; Benchmark
+      </button>
+      <button type="button" class="nav-tab" data-tab="knowledge" aria-selected="false">
+        Base vigente
+      </button>
+    </nav>
+
+    <div class="topbar-status" id="healthBar" aria-live="polite">
+      <span class="status-dot is-loading" id="statusDot"></span>
+      <span class="status-label mono" id="statusText">Conectando...</span>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- ==================== ABA 1: COPILOTO AO VIVO ==================== -->
+    <section class="tab-panel is-active" id="tab-copilot" aria-label="Copiloto ao vivo">
+      <div class="copilot-grid">
+        <div class="copilot-main">
+          <form class="query-box" id="queryForm" novalidate>
+            <div class="query-header">
+              <label for="objectionInput" class="query-label">Objeção do candidato na ligação</label>
+              <span class="query-hint mono">Enter envia · Shift+Enter quebra linha</span>
+            </div>
+            <div class="query-input-row">
+              <textarea
+                id="objectionInput"
+                class="query-textarea"
+                rows="2"
+                placeholder="Ex.: Posso parcelar em 18 vezes? ou Tenho medo de não conseguir o visto."
+                required
+              ></textarea>
+              <button type="submit" class="btn btn-primary" id="submitBtn">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" />
+                  <path d="M20 20L16.2 16.2" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                </svg>
+                <span>Consultar base</span>
+              </button>
+            </div>
+            <div class="quick-cases" aria-label="Cenários rápidos de teste">
+              <span class="quick-label">Testes rápidos:</span>
+              <div class="quick-pills" id="quickPills"></div>
+            </div>
+          </form>
+
+          <div class="response-region" id="responseRegion" aria-live="polite">
+            <div class="empty-state" id="emptyState">
+              <h1 class="empty-title">Pronto para apoiar o atendimento ao vivo</h1>
+              <p class="empty-desc">
+                Digite a objeção ou selecione um cenário acima. O sistema busca somente em documentos
+                com metadado <code class="mono">status: vigente</code>, exige saída JSON validada e
+                audita em código se cada fonte e trecho existem literalmente na política.
+              </p>
+              <div class="rules-strip">
+                <div class="rule-item">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M12 3L4 7V12C4 16.97 7.41 21.52 12 23C16.59 21.52 20 16.97 20 12V7L12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+                    <path d="M9 12L11 14L15 10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                  <span>ARG-2024 bloqueado na ingestão</span>
+                </div>
+                <div class="rule-item">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M9 11L12 14L22 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                    <path d="M21 12V19C21 20.1 20.1 21 19 21H5C3.9 21 3 20.1 3 19V5C3 3.9 3.9 3 5 3H16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                  <span>Citação e trecho conferidos em código</span>
+                </div>
+                <div class="rule-item">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8" />
+                    <path d="M12 8V12M12 16H12.01" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                  </svg>
+                  <span>Sem evidência: abstenção segura</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="audit-rail" aria-label="Painel de auditoria em código">
+          <div class="rail-header">
+            <h2 class="rail-title">Auditoria em código</h2>
+            <span class="rail-badge mono" id="auditLatency">—</span>
+          </div>
+
+          <div class="audit-section">
+            <h3 class="sub-heading">Verificações determinísticas</h3>
+            <ul class="check-list" id="auditChecks">
+              <li class="check-row is-muted">Aguardando consulta para exibir o trace.</li>
+            </ul>
+          </div>
+
+          <div class="audit-section">
+            <div class="sub-heading-row">
+              <h3 class="sub-heading">Trechos recuperados (Busca híbrida)</h3>
+              <span class="mono muted-sm" id="retrievalLatency">—</span>
+            </div>
+            <div class="retrieved-list" id="retrievedList">
+              <p class="muted-text">Os chunks vigentes ranqueados por Vetorial + BM25 (RRF) aparecerão aqui.</p>
+            </div>
+          </div>
+
+          <div class="audit-section">
+            <div class="sub-heading-row">
+              <h3 class="sub-heading">Contrato JSON validado</h3>
+              <button type="button" class="btn-link" id="copyJsonBtn" disabled>Copiar JSON</button>
+            </div>
+            <pre class="json-viewer mono" id="jsonViewer">{}</pre>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== ABA 2: GOLDEN SET & BENCHMARK ==================== -->
+    <section class="tab-panel" id="tab-golden" aria-label="Golden Set e Benchmark">
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">Avaliação do Golden Set &amp; Benchmark de Chunking</h1>
+          <p class="page-subtitle" id="goldenMeta">Carregando resultados da última execução...</p>
+        </div>
+        <button type="button" class="btn btn-secondary" id="refreshReportsBtn">Atualizar relatórios</button>
+      </div>
+
+      <div class="kpi-strip" id="goldenKpis"></div>
+
+      <div class="split-panel">
+        <div class="panel-box">
+          <h2 class="section-title">Benchmark: Chunking por Seção <code class="mono">##</code> vs. Tamanho Fixo</h2>
+          <div class="table-wrap" id="benchmarkTableWrap">
+            <p class="muted-text">Carregando benchmark...</p>
+          </div>
+        </div>
+        <div class="panel-box">
+          <h2 class="section-title">Matriz de Abstenção (<code class="mono">não encontrei na base</code>)</h2>
+          <div id="abstentionWrap">
+            <p class="muted-text">Carregando métricas de abstenção...</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-box">
+        <div class="table-toolbar">
+          <h2 class="section-title">Casos do Golden Set</h2>
+          <div class="filter-group" id="categoryFilters" role="group" aria-label="Filtrar por categoria"></div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="goldenTable">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Categoria</th>
+                <th>Objeção</th>
+                <th>Esperado</th>
+                <th>Obtido</th>
+                <th>Status</th>
+                <th class="num">Latência</th>
+                <th>Ação</th>
+              </tr>
+            </thead>
+            <tbody id="goldenTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ABA 3: BASE VIGENTE ==================== -->
+    <section class="tab-panel" id="tab-knowledge" aria-label="Base de conhecimento vigente">
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">Base Corporativa &amp; Filtro de Vigência YAML</h1>
+          <p class="page-subtitle">
+            O parser lê o cabeçalho YAML com <code class="mono">yaml.safe_load</code> e descarta qualquer documento cujo <code class="mono">status</code> seja diferente de <code class="mono">vigente</code> antes da indexação.
+          </p>
+        </div>
+        <button type="button" class="btn btn-secondary" id="reindexBtn">Reindexar base agora</button>
+      </div>
+
+      <div class="panel-box discarded-box" id="discardedDocsBox"></div>
+
+      <div class="panel-box">
+        <h2 class="section-title">Documentos vigentes indexados</h2>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Título</th>
+                <th>Área</th>
+                <th>Versão</th>
+                <th>Vigente desde</th>
+                <th>Seções <code class="mono">##</code></th>
+              </tr>
+            </thead>
+            <tbody id="vigenteTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
