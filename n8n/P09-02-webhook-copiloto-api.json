@@ -1,0 +1,88 @@
+{
+  "name": "P09 · 02 · Consulta Copiloto via Webhook + Auditoria",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "p09-copiloto-objecoes",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "p09-wh-trigger",
+      "name": "Webhook Objeção CAT",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/api/v1/consultar",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ objecao: $json.body?.objecao || $json.objecao || '' }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "p09-wh-http",
+      "name": "Consultar API Copiloto P09",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [470, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Validação defensiva em código no n8n antes de devolver ao chamador\nconst payload = $input.first().json;\nconst argumentos = Array.isArray(payload.argumentos) ? payload.argumentos : [];\nconst recuperados = Array.isArray(payload.trechos_recuperados) ? payload.trechos_recuperados : [];\nconst allowedKeys = new Set(recuperados.map(t => `${t.id}::${t.secao}`));\n\nconst citacoesOk = argumentos.every(a => a.fonte && a.fonte.id !== 'ARG-2024' && allowedKeys.has(`${a.fonte.id}::${a.fonte.secao}`));\n\nreturn [{\n  json: {\n    ...payload,\n    n8n_auditoria_extra: {\n      citacoes_presentes_nos_recuperados: citacoesOk,\n      arg_2024_bloqueado: !argumentos.some(a => a.fonte?.id === 'ARG-2024'),\n      acao_recomendada: payload.encontrou_na_base ? 'EXIBIR_ARGUMENTOS_AO_CONSULTOR' : `ESCALAR_EQUIPE_${(payload.equipe_sugerida || 'CAT').toUpperCase()}`\n    }\n  }\n}];"
+      },
+      "id": "p09-wh-audit",
+      "name": "Auditar Contrato e Citações",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [720, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "p09-wh-respond",
+      "name": "Responder Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [960, 300]
+    },
+    {
+      "parameters": {
+        "content": "## Integração n8n -> API Copiloto P09\nExpõe `POST /webhook/p09-copiloto-objecoes` com payload `{\"objecao\": \"Posso parcelar em 18 vezes?\"}`, consome o motor RAG auditável em Python (`http://127.0.0.1:8000/api/v1/consultar`) e aplica uma dupla verificação de contrato em nó Code.",
+        "height": 150,
+        "width": 440
+      },
+      "id": "p09-wh-note",
+      "name": "Nota Integração",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [220, 100]
+    }
+  ],
+  "connections": {
+    "Webhook Objeção CAT": {
+      "main": [
+        [{ "node": "Consultar API Copiloto P09", "type": "main", "index": 0 }]
+      ]
+    },
+    "Consultar API Copiloto P09": {
+      "main": [
+        [{ "node": "Auditar Contrato e Citações", "type": "main", "index": 0 }]
+      ]
+    },
+    "Auditar Contrato e Citações": {
+      "main": [
+        [{ "node": "Responder Webhook", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" }
+}

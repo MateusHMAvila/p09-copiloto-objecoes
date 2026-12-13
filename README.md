@@ -26,7 +26,9 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\copiloto serve
 ```
 
-Depois do comando 5, abra **[http://127.0.0.1:8000](http://127.0.0.1:8000)** para usar o **Copiloto Ao Vivo**, inspecionar a **Auditoria em Código**, navegar pelo **Golden Set & Benchmark** e conferir a **Base Vigente (com `ARG-2024` bloqueado)**.
+Depois do comando 5, abra:
+- **[http://127.0.0.1:8000](http://127.0.0.1:8000)** — **Copiloto Ao Vivo**, **Calculadora Determinística de Regras (`DATA_REFERENCIA=2026-12-14`)**, **Golden Set & Benchmark (com gráfico SVG)** e **Base Vigente (com `ARG-2024` bloqueado)**.
+- **[http://127.0.0.1:8000/slides](http://127.0.0.1:8000/slides)** — **Deck Executivo do Demo Day (6 slides)** pronto para projeção ou impressão em PDF.
 
 Para consulta avulsa via terminal (inclusive com `--json` estrito):
 
@@ -117,6 +119,8 @@ O sistema segue a arquitetura **Ports & Adapters**:
 - [FALHA_CONHECIDA.md](FALHA_CONHECIDA.md) — Análise real do caso `O17` (*vocabulary mismatch*) e próximo passo técnico.
 - [docs/ROTEIRO_DEMO_8MIN.md](docs/ROTEIRO_DEMO_8MIN.md) — Roteiro cronometrado para o Demo Day (8 min + 5 min Q&A).
 - [docs/ROTEIRO_VIDEO_2MIN.md](docs/ROTEIRO_VIDEO_2MIN.md) — Roteiro pronto para o vídeo Plano B de 2 minutos.
+- [docs/apresentacao-demo-day.html](docs/apresentacao-demo-day.html) — Deck executivo interativo (6 slides, acessível também em `/slides`).
+- [n8n/P09-01-filtro-vigente-e-chunking.json](n8n/P09-01-filtro-vigente-e-chunking.json) e [n8n/P09-02-webhook-copiloto-api.json](n8n/P09-02-webhook-copiloto-api.json) — Workflows bônus para n8n (filtro YAML vigente + integração via Webhook).
 
 ---
 

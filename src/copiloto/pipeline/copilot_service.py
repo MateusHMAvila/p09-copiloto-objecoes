@@ -15,11 +15,13 @@ import time
 import unicodedata
 
 from copiloto.config import Settings
+from copiloto.domain.commercial_rules import build_governance_insight
 from copiloto.domain.models import (
     Argumento,
     AuditSummary,
     CopilotoResponse,
     EquipeResponsavel,
+    GovernancaComercial,
     RejectedArgumentAudit,
     StageLatencyMs,
 )
@@ -154,6 +156,7 @@ class CopilotService:
             and hits[0].score < self.settings.min_hybrid_score
         ):
             team = infer_responsible_team(inspection.sanitized_text, hits)
+            gov = build_governance_insight(inspection.sanitized_text, [], trechos_dto)
             audit.motivo_abstencao = (
                 f"below_retrieval_threshold (top_semantic={hits[0].semantic_score:.3f}, "
                 f"min={self.settings.min_semantic_score:.2f})"
@@ -172,6 +175,7 @@ class CopilotService:
                 equipe_sugerida=team,
                 argumentos=[],
                 trechos_recuperados=trechos_dto,
+                governanca=GovernancaComercial.model_validate(gov.model_dump()),
                 auditoria=audit,
             )
 
@@ -298,6 +302,7 @@ class CopilotService:
             # Mantém roteamento determinístico para temas de passaporte/matrícula se o LLM não apontou
             if any(k in _fold(inspection.sanitized_text) for k in ("passaporte", "matricula")):
                 team_final = "Admissão"
+            gov = build_governance_insight(inspection.sanitized_text, [], trechos_dto)
             audit.citacoes_verificadas = 0
             audit.motivo_abstencao = (
                 last_abstention_reason
@@ -311,9 +316,11 @@ class CopilotService:
                 equipe_sugerida=team_final,
                 argumentos=[],
                 trechos_recuperados=trechos_dto,
+                governanca=GovernancaComercial.model_validate(gov.model_dump()),
                 auditoria=audit,
             )
 
+        gov = build_governance_insight(inspection.sanitized_text, best_verified, trechos_dto)
         audit.citacoes_verificadas = len(best_verified)
         return CopilotoResponse(
             objecao=objecao,
@@ -324,5 +331,6 @@ class CopilotService:
             equipe_sugerida=last_team,
             argumentos=best_verified,
             trechos_recuperados=trechos_dto,
+            governanca=GovernancaComercial.model_validate(gov.model_dump()),
             auditoria=audit,
         )

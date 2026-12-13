@@ -1,0 +1,65 @@
+{
+  "name": "P09 · 01 · Filtro Vigente (YAML) e Chunking por Seção",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "p09-idx-trigger",
+      "name": "Executar Indexação",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "p09_base_documentos",
+          "mode": "name"
+        },
+        "returnAll": true
+      },
+      "id": "p09-idx-read",
+      "name": "Ler p09_base_documentos",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Filtro determinístico por metadado YAML status === 'vigente' + Chunking por seção ##\nconst chunks = [];\nconst descartados = [];\n\nfor (const item of $input.all()) {\n  const raw = String(item.json.conteudo || item.json.content || '');\n  const match = raw.match(/^---\\r?\\n([\\s\\S]*?)\\r?\\n---\\r?\\n([\\s\\S]*)$/);\n  if (!match) continue;\n\n  const meta = {};\n  for (const line of match[1].split(/\\r?\\n/)) {\n    const idx = line.indexOf(':');\n    if (idx === -1) continue;\n    const key = line.slice(0, idx).trim();\n    const val = line.slice(idx + 1).trim().replace(/^\"|\"$/g, '');\n    meta[key] = val;\n  }\n\n  if ((meta.status || '').toLowerCase() !== 'vigente') {\n    descartados.push({ id: meta.id, status: meta.status, titulo: meta.titulo });\n    continue;\n  }\n\n  const body = match[2];\n  const parts = body.split(/^##\\s+(.+)$/gm);\n  for (let i = 1; i < parts.length; i += 2) {\n    const secao = parts[i].trim();\n    const texto = (parts[i + 1] || '').trim();\n    if (!texto) continue;\n    chunks.push({\n      json: {\n        doc_id: meta.id,\n        titulo: meta.titulo,\n        area: meta.area || 'CAT',\n        versao: meta.versao || '',\n        status: 'vigente',\n        secao,\n        conteudo_literal: texto,\n        texto_embedding: `Documento: ${meta.id} — ${meta.titulo} | Área: ${meta.area} | Seção: ${secao}\\n\\n${texto}`,\n        descartados_count: descartados.length\n      }\n    });\n  }\n}\n\nreturn chunks;"
+      },
+      "id": "p09-idx-code",
+      "name": "Filtrar Vigentes e Quebrar por Seção ##",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "content": "## Bônus n8n — Ingestão Auditável P09\n1. Importe primeiro `P09-carregar-dados.json` do pacote oficial e execute.\n2. Este workflow lê `p09_base_documentos`, descarta `ARG-2024` exclusivamente pelo campo YAML `status: substituido` e gera os 44 chunks por seção `##` prontos para o Simple Vector Store + Gemini Embeddings.",
+        "height": 180,
+        "width": 440
+      },
+      "id": "p09-idx-note",
+      "name": "Nota Arquitetural",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [220, 80]
+    }
+  ],
+  "connections": {
+    "Executar Indexação": {
+      "main": [
+        [{ "node": "Ler p09_base_documentos", "type": "main", "index": 0 }]
+      ]
+    },
+    "Ler p09_base_documentos": {
+      "main": [
+        [{ "node": "Filtrar Vigentes e Quebrar por Seção ##", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" }
+}
