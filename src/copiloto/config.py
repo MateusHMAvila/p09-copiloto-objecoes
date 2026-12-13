@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     llm_provider: Literal["auto", "gemini", "openai"] = Field(default="auto")
 
     gemini_api_key: str = Field(default="")
-    gemini_chat_model: str = Field(default="gemini-2.5-flash")
+    gemini_chat_model: str = Field(default="gemini-3.5-flash")
     gemini_embedding_model: str = Field(default="gemini-embedding-001")
     gemini_embedding_dimensions: int = Field(default=768, ge=128, le=3072)
 
@@ -59,6 +59,11 @@ class Settings(BaseSettings):
     @property
     def golden_set_path(self) -> Path:
         return self.project_root / "data" / "golden_set.json"
+
+    @property
+    def holdout_set_path(self) -> Path:
+        """Casos inéditos, escritos depois do golden set e nunca usados para ajustar o prompt."""
+        return self.project_root / "data" / "holdout_set.json"
 
     @property
     def reports_dir(self) -> Path:

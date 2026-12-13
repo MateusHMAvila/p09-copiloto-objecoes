@@ -7,6 +7,8 @@
 *.pfx
 *secret*
 *credentials*
+# Exceção: o teste que procura chaves vazadas precisa ser versionado
+!tests/test_no_secrets.py
 
 # Python
 .venv/
@@ -32,3 +34,10 @@ data/index/
 Thumbs.db
 .vscode/
 .idea/
+
+# Estado local de ferramentas de agente (oh-my-claudecode)
+.omc/
+.impeccable/
+
+# Material de entrega pessoal do dono (fica fora do repositório publicado)
+_entrega/

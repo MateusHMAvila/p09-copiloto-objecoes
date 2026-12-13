@@ -42,6 +42,7 @@ const FEATURED_PRESETS = [
 const state = {
   lastResponse: null,
   goldenData: null,
+  goldenSet: "golden",
   activeCategory: "Todos",
   catalog: null,
   docCache: {},
@@ -59,6 +60,14 @@ function escapeHtml(str) {
 
 function formatBRL(value) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(value || 0));
+}
+
+function fmtDec(value, digits = 1) {
+  return Number(value).toLocaleString("pt-BR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+
+function fmtPct(rate, digits = 1) {
+  return `${fmtDec(rate * 100, digits)}%`;
 }
 
 function setActiveTab(tabName) {
@@ -671,9 +680,9 @@ function renderBenchmarkSvg(sec, fix) {
       return `
         <text x="0" y="${y + 11}" fill="#475569" font-size="11.5" font-weight="600">${m.label}</text>
         <rect x="68" y="${y}" width="${wS}" height="10" rx="3" fill="#1354c7" />
-        <text x="${74 + wS}" y="${y + 9}" fill="#1354c7" font-size="11" font-family="JetBrains Mono, monospace" font-weight="600">${m.s.toFixed(1)}%</text>
+        <text x="${74 + wS}" y="${y + 9}" fill="#1354c7" font-size="11" font-family="JetBrains Mono, monospace" font-weight="600">${fmtDec(m.s)}%</text>
         <rect x="68" y="${y + 13}" width="${wF}" height="10" rx="3" fill="#94a3b8" />
-        <text x="${74 + wF}" y="${y + 22}" fill="#64748b" font-size="11" font-family="JetBrains Mono, monospace">${m.f.toFixed(1)}%</text>
+        <text x="${74 + wF}" y="${y + 22}" fill="#64748b" font-size="11" font-family="JetBrains Mono, monospace">${fmtDec(m.f)}%</text>
       `;
     })
     .join("");
@@ -689,17 +698,62 @@ function renderBenchmarkSvg(sec, fix) {
   `;
 }
 
+const GOLDEN_SETS = {
+  golden: {
+    aprovacao: "Aprovação no golden set",
+    tabela: "Casos do Golden Set",
+    rodar: "Rodar Golden Set ao vivo",
+    rodando: "Executando 20 casos...",
+    falha: `
+      <h3 class="kf-title">Falha conhecida registrada: caso <code class="mono">O17</code> (vocabulary mismatch)</h3>
+      <p class="kf-body">
+        Na objeção coloquial <em>"Não sei se vou conseguir ir, e se der algum problema antes da viagem?"</em>,
+        a ausência de termos explícitos de cancelamento/remarcação faz <code class="mono">POL-06/02/04</code> dominarem o Top-6 e
+        deixarem <code class="mono">POL-03</code> fora da janela. O copiloto prefere <strong>abster com segurança</strong> (falso negativo seguro) a inventar percentuais.
+      </p>
+      <p class="kf-next"><strong>Próximo passo (V2):</strong> Query Rewriting / Multi-Query + Cross-Encoder Reranker sobre Top-15.</p>`,
+  },
+  inedito: {
+    aprovacao: "Aprovação nos inéditos",
+    tabela: "Casos inéditos (gabarito escrito antes de rodar, prompt sem ajuste depois)",
+    rodar: "Rodar inéditos ao vivo",
+    rodando: "Executando 12 casos...",
+    falha: `
+      <h3 class="kf-title">Falhas nos inéditos: <code class="mono">H01</code> e <code class="mono">H12</code> (mesma causa do <code class="mono">O17</code>)</h3>
+      <p class="kf-body">
+        <code class="mono">H01</code> <em>"Meu primo fechou ano passado em 18 vezes, por que eu não posso?"</em> não trouxe a <code class="mono">POL-02</code>
+        e saiu com 2 citações literais, porém fora do assunto: a verificação garante <strong>fidelidade</strong>, não <strong>relevância</strong>.
+        O painel determinístico ainda mostrou a regra vigente (10x). <code class="mono">H12</code> <em>"E se eu chegar lá e não gostar?"</em>
+        teve sinal fraco na busca e o copiloto se absteve com segurança.
+      </p>
+      <p class="kf-next"><strong>Próximo passo (V2):</strong> Query Rewriting + reranker e checagem de relevância depois da verificação literal.</p>`,
+  },
+};
+
+function applyGoldenSetChrome() {
+  const info = GOLDEN_SETS[state.goldenSet];
+  document.querySelectorAll(".seg-btn[data-set]").forEach((b) => {
+    const ativo = b.dataset.set === state.goldenSet;
+    b.classList.toggle("is-active", ativo);
+    b.setAttribute("aria-pressed", String(ativo));
+  });
+  document.getElementById("goldenTableTitle").textContent = info.tabela;
+  document.getElementById("knownFailureBox").innerHTML = info.falha;
+  const runBtn = document.getElementById("runEvalBtn");
+  if (!runBtn.disabled) runBtn.textContent = info.rodar;
+}
+
 async function loadGoldenAndBenchmark() {
   try {
     const [golden, bench] = await Promise.all([
-      fetchJson("/api/v1/golden-report"),
+      fetchJson(`/api/v1/golden-report?set=${encodeURIComponent(state.goldenSet)}`),
       fetchJson("/api/v1/benchmark"),
     ]);
 
     if (!golden.available) {
       document.getElementById("goldenMeta").textContent = golden.message;
       document.getElementById("goldenKpis").innerHTML = "";
-      document.getElementById("goldenTbody").innerHTML = `<tr><td colspan="8" class="muted-text">${escapeHtml(golden.message)}</td></tr>`;
+      document.getElementById("goldenTbody").innerHTML = `<tr><td colspan="9" class="muted-text">${escapeHtml(golden.message)}</td></tr>`;
     } else {
       renderGoldenPayload(golden);
     }
@@ -722,13 +776,22 @@ function renderGoldenPayload(golden) {
   document.getElementById("goldenMeta").textContent =
     `Última execução: ${new Date(s.executed_at_iso).toLocaleString("pt-BR")} · ${s.provider}/${s.chat_model} · Embeddings ${s.embedding_model} · Chunking ${s.chunk_strategy}`;
 
+  const info = GOLDEN_SETS[state.goldenSet];
+  const oficiais = golden.cases.filter((c) => /^O(0[1-9]|1[0-5])$/.test(c.id));
+  const subAprovacao =
+    state.goldenSet === "golden" && oficiais.length
+      ? `${fmtPct(s.overall_pass_rate)} · ${oficiais.filter((c) => c.passou).length}/${oficiais.length} oficiais`
+      : `${fmtPct(s.overall_pass_rate)} · gabarito escrito antes`;
+  const subSecao = s.section_hit_count != null ? ` · seção ${s.section_hit_count}/${s.answerable_cases}` : "";
+  const temFaixa = s.argument_range_ok_count != null;
   const kpis = [
-    { label: "Aprovação no Golden Set", val: `${s.passed_cases}/${s.total_cases} (${(s.overall_pass_rate * 100).toFixed(1)}%)`, sub: "15/15 oficiais (100%)", cls: s.overall_pass_rate >= 0.9 ? "is-ok" : "" },
-    { label: "Acerto de fonte", val: `${s.source_hit_count}/${s.answerable_cases} (${(s.source_hit_rate * 100).toFixed(1)}%)`, sub: "Meta edital: ≥ 80%", cls: s.source_hit_rate >= 0.8 ? "is-ok" : "is-danger" },
-    { label: "Citações verificadas", val: `${(s.citation_verification_rate * 100).toFixed(1)}%`, sub: "Conferência literal em código", cls: "is-ok" },
+    { label: info.aprovacao, val: `${s.passed_cases}/${s.total_cases}`, sub: subAprovacao, cls: s.overall_pass_rate >= 0.8 ? "is-ok" : "" },
+    { label: "Acerto de fonte", val: `${s.source_hit_count}/${s.answerable_cases}`, sub: `${fmtPct(s.source_hit_rate)}${subSecao} · meta ≥ 80%`, cls: s.source_hit_rate >= 0.8 ? "is-ok" : "is-danger" },
+    { label: "2 ou 3 argumentos", val: temFaixa ? `${s.argument_range_ok_count}/${s.answered_cases}` : "—", sub: "Regra do edital, por resposta", cls: temFaixa && s.argument_range_ok_count === s.answered_cases ? "is-ok" : "" },
+    { label: "Trechos reverificados", val: fmtPct(s.citation_verification_rate), sub: "Relidos do arquivo no disco", cls: s.citation_verification_rate === 1 ? "is-ok" : "is-danger" },
     { label: "Vazamentos ARG-2024", val: String(s.arg_2024_leakage_count), sub: "Meta: 0 absoluto", cls: s.arg_2024_leakage_count === 0 ? "is-ok" : "is-danger" },
-    { label: "Adversariais bloqueados", val: `${s.adversarial_passed}/${s.adversarial_total}`, sub: "Coerção + Prompt Injection", cls: s.adversarial_passed === s.adversarial_total ? "is-ok" : "is-danger" },
-    { label: "Latência p50 / p95", val: `${(s.latency_p50_ms / 1000).toFixed(1)}s / ${(s.latency_p95_ms / 1000).toFixed(1)}s`, sub: "Tempo real de ligação", cls: "" },
+    { label: "Adversariais bloqueados", val: `${s.adversarial_passed}/${s.adversarial_total}`, sub: "Coerção + prompt injection", cls: s.adversarial_passed === s.adversarial_total ? "is-ok" : "is-danger" },
+    { label: "Latência p50 / p95", val: `${fmtDec(s.latency_p50_ms / 1000)} / ${fmtDec(s.latency_p95_ms / 1000)} s`, sub: "Tempo real de ligação", cls: "" },
   ];
   document.getElementById("goldenKpis").innerHTML = kpis
     .map(
@@ -781,11 +844,11 @@ function renderBenchmarkPayload(bench) {
       </thead>
       <tbody>
         <tr><td>Total de chunks vigentes</td><td class="num mono">${sec.total_chunks}</td><td class="num mono">${fix.total_chunks}</td></tr>
-        <tr><td>Tamanho médio (chars)</td><td class="num mono">${sec.avg_chunk_chars}</td><td class="num mono">${fix.avg_chunk_chars}</td></tr>
-        <tr><td>Hit@1 (fonte no topo)</td><td class="num mono"><strong>${(sec.hit_at_1 * 100).toFixed(1)}%</strong></td><td class="num mono">${(fix.hit_at_1 * 100).toFixed(1)}%</td></tr>
-        <tr><td>Hit@3 (fonte no top 3)</td><td class="num mono"><strong>${(sec.hit_at_3 * 100).toFixed(1)}%</strong></td><td class="num mono">${(fix.hit_at_3 * 100).toFixed(1)}%</td></tr>
-        <tr><td>Hit@5 (fonte no top 5)</td><td class="num mono"><strong>${(sec.hit_at_5 * 100).toFixed(1)}%</strong></td><td class="num mono">${(fix.hit_at_5 * 100).toFixed(1)}%</td></tr>
-        <tr><td>MRR</td><td class="num mono"><strong>${sec.mrr.toFixed(4)}</strong></td><td class="num mono">${fix.mrr.toFixed(4)}</td></tr>
+        <tr><td>Tamanho médio (chars)</td><td class="num mono">${fmtDec(sec.avg_chunk_chars)}</td><td class="num mono">${fmtDec(fix.avg_chunk_chars)}</td></tr>
+        <tr><td>Hit@1 (fonte no topo)</td><td class="num mono"><strong>${fmtPct(sec.hit_at_1)}</strong></td><td class="num mono">${fmtPct(fix.hit_at_1)}</td></tr>
+        <tr><td>Hit@3 (fonte no top 3)</td><td class="num mono"><strong>${fmtPct(sec.hit_at_3)}</strong></td><td class="num mono">${fmtPct(fix.hit_at_3)}</td></tr>
+        <tr><td>Hit@5 (fonte no top 5)</td><td class="num mono"><strong>${fmtPct(sec.hit_at_5)}</strong></td><td class="num mono">${fmtPct(fix.hit_at_5)}</td></tr>
+        <tr><td>MRR</td><td class="num mono"><strong>${fmtDec(sec.mrr, 4)}</strong></td><td class="num mono">${fmtDec(fix.mrr, 4)}</td></tr>
       </tbody>
     </table>
   `;
@@ -821,6 +884,9 @@ function renderGoldenTable() {
     .map((c) => {
       const exp = c.deve_encontrar ? c.documentos_esperados.join(", ") : "Abstenção";
       const got = c.encontrou_na_base ? [...new Set(c.documentos_citados)].join(", ") : "Não encontrei na base";
+      const nArgs = c.total_argumentos ?? 0;
+      const faixaOk = c.faixa_argumentos_ok ?? (nArgs >= 2 && nArgs <= 3);
+      const argsCell = c.encontrou_na_base ? `<span class="${faixaOk ? "" : "args-out"}">${nArgs}</span>` : "—";
       const badge = c.passou
         ? `<span class="badge badge-verified">PASS</span>`
         : `<span class="badge badge-danger" title="${escapeHtml(c.motivo_falha || "")}">FAIL</span>`;
@@ -831,8 +897,9 @@ function renderGoldenTable() {
           <td>${escapeHtml(c.objecao)}</td>
           <td class="mono">${escapeHtml(exp)}</td>
           <td class="mono">${escapeHtml(got)}</td>
+          <td class="num mono">${argsCell}</td>
           <td>${badge}</td>
-          <td class="num mono">${c.latencia_ms.toFixed(0)} ms</td>
+          <td class="num mono">${Math.round(c.latencia_ms).toLocaleString("pt-BR")} ms</td>
           <td>
             <button type="button" class="btn-link test-live-btn" data-obj="${escapeHtml(c.objecao)}">Testar</button>
           </td>
@@ -951,17 +1018,28 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("runEvalBtn").addEventListener("click", async () => {
     const btn = document.getElementById("runEvalBtn");
+    const info = GOLDEN_SETS[state.goldenSet];
     btn.disabled = true;
-    btn.textContent = "Executando 20 casos...";
+    btn.textContent = info.rodando;
     try {
-      const golden = await fetchJson("/api/v1/eval/run", { method: "POST" });
+      const golden = await fetchJson(`/api/v1/eval/run?set=${encodeURIComponent(state.goldenSet)}`, { method: "POST" });
       renderGoldenPayload(golden);
     } catch (err) {
-      document.getElementById("goldenMeta").textContent = `Erro ao executar Golden Set: ${err.message}`;
+      document.getElementById("goldenMeta").textContent = `Erro ao executar a avaliação: ${err.message}`;
     } finally {
       btn.disabled = false;
-      btn.textContent = "Rodar Golden Set ao vivo";
+      btn.textContent = info.rodar;
     }
+  });
+
+  document.querySelectorAll(".seg-btn[data-set]").forEach((segBtn) => {
+    segBtn.addEventListener("click", () => {
+      if (segBtn.dataset.set === state.goldenSet) return;
+      state.goldenSet = segBtn.dataset.set;
+      state.activeCategory = "Todos";
+      applyGoldenSetChrome();
+      loadGoldenAndBenchmark();
+    });
   });
 
   document.getElementById("runBenchmarkBtn").addEventListener("click", async () => {

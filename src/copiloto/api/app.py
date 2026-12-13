@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import json
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Any, Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -26,7 +26,7 @@ from copiloto.domain.commercial_rules import (
 )
 from copiloto.domain.models import CopilotoResponse
 from copiloto.evaluation.chunk_benchmark import run_chunking_benchmark
-from copiloto.evaluation.golden_runner import run_golden_evaluation
+from copiloto.evaluation.golden_runner import EVAL_SETS, run_golden_evaluation
 from copiloto.ingestion.chunker import build_chunks
 from copiloto.ingestion.parser import filter_vigente_documents, load_knowledge_base
 from copiloto.pipeline.copilot_service import CopilotService
@@ -95,6 +95,10 @@ class AppRuntimeState:
         )
         self.startup_error = None
         return store.manifest.model_dump()
+
+
+EvalSetName = Literal["golden", "inedito"]
+_EVAL_SET_QUERY = Query("golden", alias="set", description="'golden' (20 casos) ou 'inedito' (12 casos inéditos).")
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -215,12 +219,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"source": "none", "items": []}
 
     @app.get("/api/v1/golden-report")
-    def obter_golden_report() -> dict[str, Any]:
-        report_file = cfg.reports_dir / "golden_set_report.json"
+    def obter_golden_report(conjunto: EvalSetName = _EVAL_SET_QUERY) -> dict[str, Any]:
+        """Último relatório gravado do conjunto pedido (golden set ou casos inéditos)."""
+        report_file = cfg.reports_dir / f"{EVAL_SETS[conjunto].report_name}.json"
         if not report_file.exists():
-            return {"available": False, "message": "Execute `copiloto eval` para gerar o relatório."}
+            comando = "copiloto eval" if conjunto == "golden" else "copiloto eval --set inedito"
+            return {"available": False, "conjunto": conjunto, "message": f"Execute `{comando}` para gerar o relatório."}
         data = json.loads(report_file.read_text(encoding="utf-8"))
-        return {"available": True, **data}
+        return {"available": True, "conjunto": conjunto, **data}
 
     @app.get("/api/v1/benchmark")
     def obter_benchmark() -> dict[str, Any]:
@@ -288,19 +294,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.post("/api/v1/eval/run")
-    def executar_golden_ao_vivo() -> dict[str, Any]:
-        """Executa o Golden Set completo sob demanda diretamente pela interface."""
+    def executar_golden_ao_vivo(conjunto: EvalSetName = _EVAL_SET_QUERY) -> dict[str, Any]:
+        """Executa o conjunto pedido (golden set ou casos inéditos) sob demanda pela interface."""
         if runtime.service is None:
             runtime.initialize()
         if runtime.service is None:
             raise HTTPException(status_code=503, detail=runtime.startup_error or "Serviço indisponível.")
         try:
+            eval_set = EVAL_SETS[conjunto]
             report = run_golden_evaluation(
                 service=runtime.service,
-                golden_path=cfg.golden_set_path,
+                golden_path=getattr(cfg, eval_set.settings_path_attr),
                 reports_dir=cfg.reports_dir,
+                report_name=eval_set.report_name,
+                report_title=eval_set.report_title,
             )
-            return {"available": True, **report}
+            return {"available": True, "conjunto": conjunto, **report}
         except (ConfigurationError, ProviderAPIError) as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
 

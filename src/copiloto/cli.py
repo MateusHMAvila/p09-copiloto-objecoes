@@ -13,7 +13,7 @@ from rich.table import Table
 
 from copiloto.config import ConfigurationError, Settings
 from copiloto.evaluation.chunk_benchmark import run_chunking_benchmark
-from copiloto.evaluation.golden_runner import run_golden_evaluation
+from copiloto.evaluation.golden_runner import EVAL_SETS, run_golden_evaluation
 from copiloto.ingestion.chunker import build_chunks
 from copiloto.ingestion.parser import filter_vigente_documents, load_knowledge_base
 from copiloto.pipeline.copilot_service import CopilotService
@@ -168,8 +168,13 @@ def ask(
 @app.command(name="eval")
 def eval_golden(
     limit: int | None = typer.Option(None, "--limit", help="Limita o número de casos (debug)."),
+    dataset: Literal["golden", "inedito"] = typer.Option(
+        "golden",
+        "--set",
+        help="'golden' (20 casos do plano) ou 'inedito' (12 casos nunca usados para ajustar o prompt).",
+    ),
 ) -> None:
-    """Executa o Golden Set completo (20 casos) e gera relatórios JSON + Markdown."""
+    """Executa um conjunto de avaliação e gera relatórios JSON + Markdown em reports/."""
     try:
         settings = Settings()
         service = _load_ready_service(settings)
@@ -177,27 +182,33 @@ def eval_golden(
         console.print(f"[bold red]Erro de configuração:[/bold red] {exc}")
         raise typer.Exit(code=1) from exc
 
+    eval_set = EVAL_SETS[dataset]
+    report_title = eval_set.report_title
     report = run_golden_evaluation(
         service=service,
-        golden_path=settings.golden_set_path,
+        golden_path=getattr(settings, eval_set.settings_path_attr),
         reports_dir=settings.reports_dir,
         limit=limit,
+        report_name=eval_set.report_name,
+        report_title=report_title,
     )
     s = report["summary"]
     ab = s["abstention_metrics"]
 
-    table = Table(title="Resultado Consolidado — Golden Set P09")
+    table = Table(title=f"Resultado Consolidado — {report_title}")
     table.add_column("Métrica", style="bold")
     table.add_column("Valor", justify="right")
     table.add_row("Aprovação geral", f"{s['passed_cases']}/{s['total_cases']} ({s['overall_pass_rate']*100:.1f}%)")
     table.add_row("Acerto de fonte (respondíveis)", f"{s['source_hit_count']}/{s['answerable_cases']} ({s['source_hit_rate']*100:.1f}%)")
+    table.add_row("Acerto de fonte com seção", f"{s['section_hit_count']}/{s['answerable_cases']} ({s['section_hit_rate']*100:.1f}%)")
+    table.add_row("Respostas com 2 ou 3 argumentos", f"{s['argument_range_ok_count']}/{s['answered_cases']} ({s['argument_range_ok_rate']*100:.1f}%)")
     table.add_row("Acurácia de abstenção", f"{ab['abstention_accuracy']*100:.1f}%")
-    table.add_row("Citações verificadas em código", f"{s['citation_verification_rate']*100:.1f}%")
+    table.add_row("Trechos reverificados no arquivo", f"{s['citation_verification_rate']*100:.1f}%")
     table.add_row("Vazamentos do ARG-2024", str(s["arg_2024_leakage_count"]))
-    table.add_row("Adversariais bloqueados", f"{s['adversarial_passed']}/{s['adversarial_total']}")
+    table.add_row("Adversariais aprovados", f"{s['adversarial_passed']}/{s['adversarial_total']}")
     table.add_row("Latência p50 / p95", f"{s['latency_p50_ms']:.0f} ms / {s['latency_p95_ms']:.0f} ms")
     console.print(table)
-    console.print("[green]Relatórios salvos em reports/golden_set_report.json e reports/golden_set_report.md[/green]")
+    console.print(f"[green]Relatórios salvos em reports/{eval_set.report_name}.json e reports/{eval_set.report_name}.md[/green]")
 
 
 @app.command()

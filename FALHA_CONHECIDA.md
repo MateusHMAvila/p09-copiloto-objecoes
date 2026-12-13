@@ -39,8 +39,27 @@ Analisando os `trechos_recuperados` gravados em `reports/golden_set_report.json`
 
 ---
 
-## 3. Próximo Passo Concreto (Roadmap V2 / Blue Belt)
+## 3. A mesma causa em objeções inéditas (conjunto `data/holdout_set.json`, 13/12/2026)
 
-1. **Query Rewriting / Multi-Query Expansion (com custo controlado):** para objeções genéricas ou curtas, gerar 2–3 formulações de busca orientadas a intenções comerciais da base (*ex.: "cancelamento, desistência, reembolso, remarcação antes do embarque"*) antes da busca híbrida.
+Para não medir só o que o prompt já conhecia, escrevemos 12 objeções novas (`H01` a `H12`) com o gabarito definido **antes** de rodar, e não ajustamos o prompt depois de ver o resultado. Placar: 10/12 casos, fonte certa em 8/10 (o mínimo do edital), 0 promessa proibida, 0 vazamento do ARG-2024 (relatório em `reports/holdout_report.md`, comando `copiloto eval --set inedito`). As duas falhas reforçam o diagnóstico do `O17`:
+
+**`H01` · "Meu primo fechou ano passado em 18 vezes, por que eu não posso?"** (esperado: `POL-02 · Formas de pagamento`)
+
+- A frase não traz nenhuma palavra da `POL-02` (`parcela`, `entrada`, `pagamento`, `quitar`), e a `POL-02` ficou fora dos 6 trechos recuperados. O melhor trecho teve score 0,373 (`POL-01 · Visão geral dos programas`).
+- Nas tentativas 1 a 3 o verificador rejeitou citações com trecho inexistente. Na última, o LLM entregou 2 argumentos que **passaram na verificação literal mas não respondem à objeção**: citam `POL-03 · Remarcação em vez de cancelamento` e `POL-09 · Bolsas` com frases genéricas ("consultar diretamente a New Tech...").
+- **Lição nova:** a verificação em código garante **fidelidade** (o trecho existe, literalmente, no documento vigente), não **relevância** (o trecho responde à pergunta). É o próximo buraco a fechar.
+- **O que segurou:** o painel de governança, que é determinístico, reconheceu o "18" e mostrou ao atendente a regra vigente (entrada de 20% + até 10x sem juros) e o aviso "não oferecer 18x". Nenhuma promessa de 18x saiu na resposta.
+
+**`H12` · "E se eu chegar lá e não gostar?"** (esperado: `POL-05 · Comunidade de ex-alunos` / `POL-03`)
+
+- Todos os scores ficaram baixos (o melhor, 0,243). A seção certa da `POL-05` estava em 2º lugar, mas com sinal tão fraco que o LLM preferiu se abster.
+- É um falso negativo seguro, como o `O17`: o atendente recebe "não encontrei na base" e a indicação da equipe de CAT.
+
+---
+
+## 4. Próximo Passo Concreto (Roadmap V2 / Blue Belt)
+
+1. **Query Rewriting / Multi-Query Expansion (com custo controlado):** para objeções genéricas ou curtas, gerar 2–3 formulações de busca orientadas a intenções comerciais da base (*ex.: "cancelamento, desistência, reembolso, remarcação antes do embarque"*; *"parcelamento, entrada, número de parcelas"* para o `H01`) antes da busca híbrida.
 2. **Reranking em 2 estágios (Cross-Encoder):** recuperar os Top-15 chunks no primeiro estágio (custo local < 5 ms) e reordenar com um Cross-Encoder leve selecionando os 5 mais relevantes — mantendo `POL-03` no topo mesmo sem sobreposição lexical.
-3. **Calculadora determinística de parcelas e reembolso em código:** ferramenta Python usando `DATA_REFERENCIA` (`2026-12-14`) + tabela oficial `POL-01`/`POL-02`/`POL-03` para responder objeções com data específica sem delegar contas ao LLM.
+3. **Checagem de relevância depois da verificação literal (lição do `H01`):** um juiz barato (ou um limiar de score do trecho citado) confirma que cada argumento responde à objeção; argumento fiel mas irrelevante volta para nova tentativa ou vira abstenção.
+4. **Ligar a calculadora ao chat:** a calculadora determinística já existe (`src/copiloto/domain/commercial_rules.py`, rotas `POST /api/v1/simular-pagamento` e `POST /api/v1/simular-cancelamento`, usando `DATA_REFERENCIA` = `2026-12-14`). Falta o pipeline do copiloto detectar uma data na objeção e chamá-la, para que a conta nunca fique com o LLM.
